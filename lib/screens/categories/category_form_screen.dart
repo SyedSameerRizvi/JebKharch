@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -103,7 +102,6 @@ class _CategoryFormState extends ConsumerState<CategoryFormScreen> {
                 hintText: '1100',
               ),
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               validator: validateCost,
             ),
             const SizedBox(height: 12),

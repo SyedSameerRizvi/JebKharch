@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.banaoexpress.jebkharch"
-    compileSdk = 37 // flutter_local_notifications + androidx.core 1.19 need 37; Flutter default is 36
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
