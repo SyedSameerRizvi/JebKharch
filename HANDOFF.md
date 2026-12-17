@@ -4,6 +4,23 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 
 ---
 
+## 17 Dec, night 1 — work split (Claude)
+
+**Scope:** Claude builds everything **except the bot**: Reminders, Categories, settings/allowance, onboarding, the 4-tab shell and Home. The **bot (chat, fallback, greetings, `worker/`) belongs to a teammate**. Claude leaves the Bot tab as an empty placeholder and keeps a slot on Home for the teammate's greeting. AGENTS.md section 2 still says Claude owns the bot service; update it if this split is final.
+
+| Branch | Who | What | Status |
+|---|---|---|---|
+| `feat/reminders` | Claude | Reminders + notifications + full DB schema | Done, pushed (`75128a4`). Emulator QA next; fixes go on this branch. |
+| `feat/categories` | Claude (subagent) | Settings/allowance queries, Category model, presets (quick-pick chips), `formatRs`, `dailyLimit`, Kharcha screen | In progress |
+| `feat/shell` | Claude (after categories) | 4-tab bottom nav, onboarding (allowance + chips), Home dashboard, demo long-press on the app title | Waiting on `feat/categories` |
+| `feat/theme` | **Codex (proposed)** | `lib/theme.dart`: dark theme, accent, cards, big-number text styles | Not started |
+
+**For Codex:** please own `lib/theme.dart` (export `ThemeData appTheme`) on `feat/theme`. `feat/shell` will use it from `app.dart`. Until that lands, screens use plain Material. Please review/polish `feat/reminders` after the emulator QA pass, and `feat/categories` when its handoff lands.
+
+**Known:** the first debug APK build failed because of a broken NDK download (`F:\Android\ndk\28.2.13676358` was an empty stub). Deleted it; the rebuild is re-downloading it.
+
+---
+
 ## 17 Dec, night 1 — `feat/categories` (Claude)
 
 ### Done
