@@ -8,21 +8,22 @@ import '../../providers/reminders_provider.dart';
 import '../shell.dart';
 
 /// Home tab (AGENTS.md 12): greeting, total vs allowance, next 3 reminders,
-/// "Ask the bot". Plain Material; Codex owns the styling.
+/// "Ask the bot".
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
     final nickname = ref.watch(nicknameProvider).value;
     final total = monthlyTotal(ref.watch(categoriesProvider).value ?? []);
     final allowance = ref.watch(allowanceProvider).value ?? 0;
     final now = DateTime.now();
-    final next = sortForList(ref.watch(remindersProvider).value ?? [], now)
-        .where((r) => !r.done)
-        .take(3)
-        .toList();
+    final next = sortForList(
+      ref.watch(remindersProvider).value ?? [],
+      now,
+    ).where((r) => !r.done).take(3).toList();
     final pct = percentOfAllowance(total, allowance);
     final free = allowance - total;
 
@@ -45,49 +46,66 @@ class HomeScreen extends ConsumerWidget {
         children: [
           // TODO(bot teammate): replace with greetings.dart
           Card(
+            margin: const EdgeInsets.only(bottom: 12),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
                 'Assalam o alaikum${nickname == null || nickname.isEmpty ? '' : ' $nickname'} 👋',
-                style: text.titleLarge,
+                style: text.titleMedium,
               ),
             ),
           ),
           Card(
+            margin: const EdgeInsets.only(bottom: 12),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Monthly kharcha', style: text.labelLarge),
-                  Text(formatRs(total), style: text.headlineMedium),
+                  Text(
+                    formatRs(total),
+                    style: text.displaySmall?.copyWith(
+                      color: free < 0 && allowance > 0
+                          ? colors.error
+                          : colors.primary,
+                    ),
+                  ),
                   if (allowance > 0) ...[
                     const SizedBox(height: 8),
                     LinearProgressIndicator(
+                      minHeight: 9,
+                      borderRadius: BorderRadius.circular(8),
+                      color: free < 0 ? colors.error : colors.primary,
                       value: pct.clamp(0, 100) / 100,
                       // Bar semantics must stay 0..100%; the real % is in the text below.
                       semanticsLabel: 'Spent of allowance',
                     ),
                     const SizedBox(height: 8),
                     Text('$pct% of ${formatRs(allowance)} allowance'),
+                    const SizedBox(height: 8),
                     Text(
                       free < 0
                           ? 'Budget se ${formatRs(-free)} upar 💀'
                           : 'Free: ${formatRs(free)} · ${formatRs(dailyLimit(free, now))}/day till month-end',
                     ),
                   ] else
-                    const Text('Allowance set nahi hai. Kharcha tab mein set karo.'),
+                    const Text(
+                      'Allowance set nahi hai. Kharcha tab mein set karo.',
+                    ),
                 ],
               ),
             ),
           ),
           Card(
+            margin: const EdgeInsets.only(bottom: 12),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Next deadlines', style: text.labelLarge),
+                  Text('Next deadlines', style: text.titleMedium),
+                  const SizedBox(height: 8),
                   if (next.isEmpty)
                     const Text('Koi deadline nahi abhi. Chill 😌')
                   else

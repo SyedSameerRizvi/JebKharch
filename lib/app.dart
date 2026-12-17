@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'providers/categories_provider.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'screens/shell.dart';
+import 'theme.dart';
 
 /// App root: onboarding on first launch, then the 4-tab shell.
 class JebKharchApp extends ConsumerWidget {
@@ -14,19 +15,15 @@ class JebKharchApp extends ConsumerWidget {
     title: 'JebKharch',
     debugShowCheckedModeBanner: false,
     themeMode: ThemeMode.dark,
-    // swap for appTheme from lib/theme.dart when feat/theme lands
-    darkTheme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: Colors.greenAccent,
-        brightness: Brightness.dark,
-      ),
-      useMaterial3: true,
-    ),
-    home: ref.watch(onboardedProvider).when(
-      loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
-      // Settings unreadable: skip onboarding rather than block the app.
-      error: (_, _) => const Shell(),
-      data: (done) => done ? const Shell() : const OnboardingScreen(),
-    ),
+    darkTheme: appTheme,
+    home: ref
+        .watch(onboardedProvider)
+        .when(
+          loading: () =>
+              const Scaffold(body: Center(child: CircularProgressIndicator())),
+          // Settings unreadable: skip onboarding rather than block the app.
+          error: (_, _) => const Shell(),
+          data: (done) => done ? const Shell() : const OnboardingScreen(),
+        ),
   );
 }

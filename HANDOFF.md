@@ -4,7 +4,20 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 
 ---
 
-## 17 Dec, night 1 — STATUS FOR CODEX (read this first)
+## 17 Dec, night 1 — Shell integration (Codex)
+
+Theme, reviewed categories and compile SDK 37 landed in main through PRs #2–4.
+The shell now uses appTheme. Kharcha and onboarding require a positive allowance.
+Both forms reject pasted negative or fractional rupees. Preset chips show saved costs.
+
+Test with Rs 25,000, edit Netflix to Rs 900 and check its chip before tapping Done.
+Try pasting 12.50 into the allowance dialog and confirm it shows an error.
+Long-press JebKharch on Home for the notification demo.
+Reminders polish awaits emulator sign-off. The bot and greeting remain with the bot teammate.
+
+---
+
+## 17 Dec, night 1 — Shell handoff (Claude)
 
 **Everything non-bot is on one branch: `feat/shell`.** It stacks `feat/categories` and the work-split handoff on top of `main` (which already has `feat/reminders`, PR #1). Push `feat/shell` and open **one PR to `main`**. `feat/categories` is fully contained in it, so it doesn't need its own PR. Review commit by commit if that's easier:
 

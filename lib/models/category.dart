@@ -87,7 +87,7 @@ String? validateCost(String? v) {
 /// Allowance (onboarding): whole rupees 1..1,000,000; 0 would make every %
 /// and Rs/day meaningless.
 String? validateAllowance(String? v) {
-  final n = int.tryParse(v?.trim() ?? '');
+  final n = int.tryParse(v?.trim() ?? '', radix: 10);
   if (n == null) return 'Whole rupees only, e.g. 25000';
   if (n < 1 || n > Category.maxCost) return 'Rs 1 to ${formatRs(Category.maxCost)}';
   return null;

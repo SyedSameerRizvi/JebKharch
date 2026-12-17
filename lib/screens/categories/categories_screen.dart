@@ -6,7 +6,6 @@ import '../../providers/categories_provider.dart';
 import 'category_form_screen.dart';
 
 /// Kharcha tab (AGENTS.md 7.1): monthly costs, total and % of allowance.
-/// Plain Material; Codex owns the styling.
 class CategoriesScreen extends ConsumerWidget {
   const CategoriesScreen({super.key});
 
@@ -64,16 +63,29 @@ class _Header extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Monthly total', style: text.labelLarge),
-            Text(formatRs(total), style: text.headlineMedium),
+            Text(
+              formatRs(total),
+              style: text.headlineMedium?.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
             const SizedBox(height: 8),
             if (allowance > 0) ...[
               Text(
                 '${percentOfAllowance(total, allowance)}% of ${formatRs(allowance)} allowance',
               ),
-              Text(
-                'Free: ${formatRs(allowance - total)} · '
-                '${formatRs(dailyLimit(allowance - total, DateTime.now()))}/day till month-end',
-              ),
+              if (total > allowance)
+                Text(
+                  '${formatRs(total - allowance)} over budget',
+                  style: text.titleMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                )
+              else
+                Text(
+                  'Free: ${formatRs(allowance - total)} · '
+                  '${formatRs(dailyLimit(allowance - total, DateTime.now()))}/day till month-end',
+                ),
             ] else
               const Text('Allowance set nahi hai abhi.'),
             TextButton.icon(
@@ -88,7 +100,11 @@ class _Header extends ConsumerWidget {
   }
 }
 
-Future<void> _editAllowance(BuildContext context, WidgetRef ref, int current) async {
+Future<void> _editAllowance(
+  BuildContext context,
+  WidgetRef ref,
+  int current,
+) async {
   final form = GlobalKey<FormState>();
   late int allowance;
   final value = await showDialog<int>(
@@ -103,12 +119,18 @@ Future<void> _editAllowance(BuildContext context, WidgetRef ref, int current) as
           onSaved: (text) => allowance = int.parse(text!.trim()),
           autofocus: true,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(hintText: '25000', prefixText: 'Rs '),
-          validator: validateCost,
+          decoration: const InputDecoration(
+            hintText: '25000',
+            prefixText: 'Rs ',
+          ),
+          validator: validateAllowance,
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+        TextButton(
+          onPressed: () => Navigator.pop(c),
+          child: const Text('Cancel'),
+        ),
         TextButton(
           onPressed: () {
             if (form.currentState!.validate()) {
@@ -154,8 +176,14 @@ class _CategoryTile extends ConsumerWidget {
               title: const Text('Delete kharcha?'),
               content: Text('${c.name} · ${formatRs(c.monthlyCost)}'),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
-                TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Delete')),
+                TextButton(
+                  onPressed: () => Navigator.pop(d, false),
+                  child: const Text('Cancel'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(d, true),
+                  child: const Text('Delete'),
+                ),
               ],
             ),
           );

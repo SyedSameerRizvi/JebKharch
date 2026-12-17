@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,7 +7,7 @@ import '../../providers/categories_provider.dart';
 import '../../providers/reminders_provider.dart' show databaseProvider;
 
 /// First launch (AGENTS.md 7.1): allowance + optional nickname, then tap
-/// preset chips. About 30 seconds. Plain Material; Codex owns the styling.
+/// preset chips. About 30 seconds.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -48,7 +47,9 @@ class _OnboardingState extends ConsumerState<OnboardingScreen> {
   Future<void> _next() async {
     if (!_form.currentState!.validate()) return;
     await _run(() async {
-      await ref.read(allowanceProvider.notifier).set(int.parse(_allowance.text.trim()));
+      await ref
+          .read(allowanceProvider.notifier)
+          .set(int.parse(_allowance.text.trim()));
       final nick = _nickname.text.trim();
       if (nick.isNotEmpty) {
         await ref.read(databaseProvider).setNickname(nick);
@@ -65,17 +66,35 @@ class _OnboardingState extends ConsumerState<OnboardingScreen> {
 
   Future<void> _pick(Preset p) async {
     final cost = await _askCost(context, p);
-    if (cost == null) return;
-    await _run(() => ref.read(categoriesProvider.notifier).save(
-      Category(name: p.name, monthlyCost: cost, emoji: p.emoji, createdAt: DateTime.now()),
-    ));
+    if (!mounted || cost == null) return;
+    await _run(
+      () => ref
+          .read(categoriesProvider.notifier)
+          .save(
+            Category(
+              name: p.name,
+              monthlyCost: cost,
+              emoji: p.emoji,
+              createdAt: DateTime.now(),
+            ),
+          ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('JebKharch')),
+      appBar: AppBar(
+        title: const Text('JebKharch'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(4),
+          child: LinearProgressIndicator(
+            value: _step2 ? 1 : 0.5,
+            semanticsLabel: 'Setup progress',
+          ),
+        ),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(24),
@@ -86,7 +105,7 @@ class _OnboardingState extends ConsumerState<OnboardingScreen> {
   }
 
   List<Widget> _allowanceStep(TextTheme text) => [
-    Text('Assalam o alaikum 👋', style: text.headlineSmall),
+    Text('Assalam o alaikum 👋', style: text.headlineMedium),
     const SizedBox(height: 8),
     const Text('Har mahine kitna jeb kharch milta hai?'),
     const SizedBox(height: 16),
@@ -98,7 +117,7 @@ class _OnboardingState extends ConsumerState<OnboardingScreen> {
             controller: _allowance,
             autofocus: true,
             keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+
             decoration: const InputDecoration(
               labelText: 'Monthly allowance',
               hintText: '25000',
@@ -117,18 +136,16 @@ class _OnboardingState extends ConsumerState<OnboardingScreen> {
       ),
     ),
     const SizedBox(height: 16),
-    FilledButton(
-      onPressed: _busy ? null : _next,
-      child: const Text('Next'),
-    ),
+    FilledButton(onPressed: _busy ? null : _next, child: const Text('Next')),
   ];
 
   List<Widget> _chips(TextTheme text) {
     final added = {
-      for (final c in ref.watch(categoriesProvider).value ?? <Category>[]) c.name,
+      for (final c in ref.watch(categoriesProvider).value ?? <Category>[])
+        c.name: c.monthlyCost,
     };
     return [
-      Text('Monthly kharcha kya hai?', style: text.headlineSmall),
+      Text('Monthly kharcha kya hai?', style: text.headlineMedium),
       const SizedBox(height: 8),
       const Text('Tap karo jo tum use karte ho. Amount edit kar sakte ho.'),
       const SizedBox(height: 16),
@@ -139,19 +156,20 @@ class _OnboardingState extends ConsumerState<OnboardingScreen> {
           for (final p in presets)
             FilterChip(
               avatar: Text(p.emoji),
-              label: Text('${p.name} · ${formatRs(p.cost)}'),
-              tooltip: added.contains(p.name) ? '${p.name} added' : 'Add ${p.name}',
-              selected: added.contains(p.name),
+              label: Text('${p.name} · ${formatRs(added[p.name] ?? p.cost)}'),
+              tooltip: added.containsKey(p.name)
+                  ? '${p.name} added'
+                  : 'Add ${p.name}',
+              selected: added.containsKey(p.name),
               // Already added: edit or delete it later in the Kharcha tab.
-              onSelected: _busy || added.contains(p.name) ? null : (_) => _pick(p),
+              onSelected: _busy || added.containsKey(p.name)
+                  ? null
+                  : (_) => _pick(p),
             ),
         ],
       ),
       const SizedBox(height: 24),
-      FilledButton(
-        onPressed: _busy ? null : _done,
-        child: const Text('Done'),
-      ),
+      FilledButton(onPressed: _busy ? null : _done, child: const Text('Done')),
       TextButton(
         onPressed: _busy ? null : () => setState(() => _step2 = false),
         child: const Text('Back'),
@@ -163,28 +181,34 @@ class _OnboardingState extends ConsumerState<OnboardingScreen> {
 /// Small dialog to tweak a preset's cost before saving it.
 Future<int?> _askCost(BuildContext context, Preset p) async {
   final form = GlobalKey<FormState>();
-  final ctrl = TextEditingController(text: '${p.cost}');
+  late int amount;
   final value = await showDialog<int>(
     context: context,
     builder: (c) => AlertDialog(
+      scrollable: true,
       title: Text('${p.emoji} ${p.name}: monthly cost'),
       content: Form(
         key: form,
         child: TextFormField(
-          controller: ctrl,
+          initialValue: '${p.cost}',
+          onSaved: (v) => amount = int.parse(v!.trim()),
           autofocus: true,
           keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+
           decoration: const InputDecoration(prefixText: 'Rs '),
           validator: validateCost,
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+        TextButton(
+          onPressed: () => Navigator.pop(c),
+          child: const Text('Cancel'),
+        ),
         TextButton(
           onPressed: () {
             if (form.currentState!.validate()) {
-              Navigator.pop(c, int.parse(ctrl.text.trim()));
+              form.currentState!.save();
+              Navigator.pop(c, amount);
             }
           },
           child: const Text('Add'),
@@ -192,6 +216,5 @@ Future<int?> _askCost(BuildContext context, Preset p) async {
       ],
     ),
   );
-  // No ctrl.dispose(): disposing right after pop races the dialog's close animation.
   return value;
 }
