@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/reminder.dart';
 import '../../providers/reminders_provider.dart';
+import '../categories/categories_screen.dart'; // temp: remove when the 4-tab shell lands
 import 'reminder_form_screen.dart';
 
 /// Reminders tab (AGENTS.md 7.2): upcoming first, overdue highlighted, done at
@@ -26,6 +27,16 @@ class RemindersScreen extends ConsumerWidget {
           },
           child: const Text('Reminders'),
         ),
+        actions: [
+          // temp: remove when the 4-tab shell lands
+          IconButton(
+            icon: const Icon(Icons.account_balance_wallet_outlined),
+            tooltip: 'Open Kharcha',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const CategoriesScreen()),
+            ),
+          ),
+        ],
       ),
       body: reminders.when(
         loading: () => const Center(child: CircularProgressIndicator()),
