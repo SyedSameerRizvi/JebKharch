@@ -1,7 +1,8 @@
 // JebKharch bot proxy (AGENTS.md 8): one route, POST /chat.
 // Holds the API key, adds the system prompt, stores and logs nothing.
-import Anthropic from "@anthropic-ai/sdk";
 import { SYSTEM_PROMPT } from "./prompt.js";
+
+const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 
 const MAX_BODY = 12_000; // bytes
 const MAX_MESSAGES = 10;
@@ -63,31 +64,36 @@ export default {
     });
 
     try {
-      const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
-      const res = await client.messages.create({
-        model: env.MODEL || "claude-haiku-5-5",
-        max_tokens: 2048,
-        output_config: { effort: "low" }, // short chat replies; the app times out at 8 s
-        system: [
-          { type: "text", text: SYSTEM_PROMPT },
-          {
-            type: "text",
-            text: `Current time (Asia/Karachi): ${now}\n<snapshot>\n${JSON.stringify(snapshot)}\n</snapshot>`,
-          },
-        ],
-        messages,
+      const res = await fetch(GROQ_URL, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${env.GROQ_API_KEY}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          model: env.MODEL || "llama-3.3-70b-versatile",
+          max_completion_tokens: 300, // replies are 1-3 sentences
+          temperature: 0.7,
+          messages: [
+            {
+              role: "system",
+              content: `${SYSTEM_PROMPT}\n\nCurrent time (Asia/Karachi): ${now}\n<snapshot>\n${JSON.stringify(snapshot)}\n</snapshot>`,
+            },
+            ...messages,
+          ],
+        }),
       });
-      if (res.stop_reason === "refusal") return json({ error: "refused" }, 502);
-      const reply = res.content
-        .filter((b) => b.type === "text")
-        .map((b) => b.text)
-        .join("")
-        .trim();
+      if (!res.ok) {
+        // Status only, never the request body.
+        console.error("llm call failed", res.status);
+        return json({ error: "upstream" }, 502);
+      }
+      const data = await res.json();
+      const reply = data?.choices?.[0]?.message?.content?.trim();
       // Empty reply: the app shows its offline fallback instead.
       return reply ? json({ reply }) : json({ error: "empty" }, 502);
     } catch (e) {
-      // Status only, never the request body.
-      console.error("llm call failed", e?.status ?? e?.name);
+      console.error("llm call failed", e?.name);
       return json({ error: "upstream" }, 502);
     }
   },

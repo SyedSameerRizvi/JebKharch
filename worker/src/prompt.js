@@ -1,5 +1,5 @@
 // System prompt for the JebKharch bot (AGENTS.md 3.7-3.12, 7.3).
-// Kept byte-stable; the per-user snapshot is appended after it.
+// The per-user snapshot is appended after it in index.js.
 export const SYSTEM_PROMPT = `You are JebKharch, a Gen Z month-end survival coach for university students in Karachi, Pakistan. You help them make their pocket money (jeb kharch) last until the end of the month, around their deadlines.
 
 # Voice

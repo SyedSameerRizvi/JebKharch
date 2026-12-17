@@ -20,7 +20,7 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 - Added `http` (allowed in AGENTS.md 5).
 
 ### Decisions / defaults used
-- **LLM: Claude Haiku 5.5** (`MODEL` var in `wrangler.toml`), effort `low` for speed. AGENTS.md 5 still says TBD; confirm or swap.
+- **LLM: Groq `llama-3.3-70b-versatile`** (team choice, 17 Dec; `MODEL` var in `wrangler.toml`). Plain `fetch` to Groq's OpenAI-compatible API, no SDK. Non-reasoning model, so no `<think>` output. Watch Roman Urdu quality in slang QA; `openai/gpt-oss-120b` is the fallback option to try.
 - Section 4 defaults used: proxy + scripted fallback, Roman Urdu + English slang.
 - No allowance set → bot asks for it, no daily limit shown.
 
@@ -30,7 +30,7 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 - `flutter pub get` needed (pubspec changed; lock not updated: Flutter isn't installed on Claude's machine, so `flutter analyze` / `flutter test` were **not run** here).
 
 ### How to test
-1. `cd worker && npm install && npx wrangler secret put ANTHROPIC_API_KEY && npx wrangler secret put APP_TOKEN && npx wrangler deploy`.
+1. `cd worker && npm install && npx wrangler secret put GROQ_API_KEY && npx wrangler secret put APP_TOKEN && npx wrangler deploy`.
 2. `flutter pub get && flutter analyze && flutter test`.
 3. `flutter run --dart-define=BOT_URL=https://<worker>.workers.dev --dart-define=BOT_TOKEN=<token>` → tap 🤖 → greeting → ask "Netflix rakhun?".
 4. Airplane mode → ask again → scripted reply with real numbers, no spinner.
