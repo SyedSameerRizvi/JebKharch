@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'categories/categories_screen.dart';
+import 'chat/chat_screen.dart';
 import 'home/home_screen.dart';
 import 'reminders/reminders_screen.dart';
 
@@ -30,7 +31,7 @@ class Shell extends ConsumerWidget {
           HomeScreen(),
           CategoriesScreen(),
           RemindersScreen(),
-          BotPlaceholder(),
+          ChatScreen(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -45,20 +46,4 @@ class Shell extends ConsumerWidget {
       ),
     );
   }
-}
-
-/// TODO(bot teammate): replace with the chat screen from lib/screens/chat/.
-class BotPlaceholder extends StatelessWidget {
-  const BotPlaceholder({super.key});
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Bot')),
-    body: const Center(
-      child: Padding(
-        padding: EdgeInsets.all(24),
-        child: Text('Bot coming soon 🤖', textAlign: TextAlign.center),
-      ),
-    ),
-  );
 }
