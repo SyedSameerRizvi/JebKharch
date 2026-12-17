@@ -6,7 +6,9 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 
 ## 18 Dec — Online bot running end to end on the emulator (Claude)
 
-**Branch:** `docs/bot-review` (local, not pushed). **Codex: push it and open the PR into `Development-Branch`** (not `main`); a human merges. It changes only `HANDOFF.md` and adds `bot.md`, with no code change.
+**Branch:** `docs/bot-review`, **merged into `Development-Branch` as PR #12** (`3eb50a6`). It changes only `HANDOFF.md` and adds `bot.md`, with no code change. `main` (`083b610`) has all the code but not these two docs; a human merges `Development-Branch` into `main` when ready.
+
+**Next session:** start from `Development-Branch` (`git switch Development-Branch && git pull`). The local Worker, emulator and `flutter run` from 18 Dec are stopped; restart them with "How to run it" below. Open code items, each for its own `feat/` branch: a warning when notification permission is denied, the Worker byte-count fix, and the "% of allowance" prompt wording.
 
 ### Done
 - **The online bot works on the emulator: app → local Worker → Groq → reply.** The Worker log shows 5 chats from the app answered `200 OK` in 0.4–1.1 s, so the replies came from Groq, not the offline fallback.
