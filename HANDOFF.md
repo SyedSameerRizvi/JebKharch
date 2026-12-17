@@ -4,6 +4,33 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 
 ---
 
+## 18 Dec — Bot review: `bot.md` checked against `main` (Claude)
+
+**Branch:** `docs/bot-review`, from `main` at `083b610` ("PR#11"). Local, not pushed. Codex: push it and open a PR. It adds `bot.md` and this entry, with no code change.
+
+### What I found
+- **`bot.md` describes exactly the bot code already on `main`**, written by Hanzala-Rashid (`feat/agent`, merged in PR #10, then PR #11). Every file, check and number in it matches the code: the snapshot fields, the Worker limits (404/401/413/400/502, last 10 messages, 500 chars each), the `x-jeb-token` header, `BOT_URL`/`BOT_TOKEN`, and Groq `openai/gpt-oss-120b` with low, hidden reasoning.
+- **Nothing to merge.** Claude's branches have no separate bot code, so there was no second version to compare. The bot already builds `upcoming` with the reminders code (`upcomingForBot`: kind + due, never titles), so reminders and the bot are wired together correctly.
+- **Checks on `main` (`083b610`):** `flutter analyze` clean, `flutter test` **54/54**, debug APK builds.
+- `bot.md` was an untracked file from the bot teammate. It is now committed at the repo root.
+
+### For Codex: small issues, none blocking
+1. `worker/src/index.js`: `MAX_BODY = 12_000 // bytes` is compared with `raw.length`, which counts UTF-16 characters, not bytes, so Urdu or emoji text can pass at slightly over 12 KB. Harmless for the demo. Fix with `new TextEncoder().encode(raw).length` if you touch the file.
+2. The Worker passes the app's snapshot to the model as it is, so any extra field the app adds goes straight into the prompt. Fine while only our app calls it; `bot.md` rule 4 (test + a prompt line for each new field) covers it.
+3. `AGENTS.md` section 2 still says Claude owns "bot service, proxy", but the bot teammate built them. Humans: update that line if the split is final.
+4. **Rotate the Groq key after the hackathon.** `bot.md` says it was shared in chat.
+
+### Left (from `bot.md`, still open)
+- [ ] Deploy the Worker and build the APK with `--dart-define=BOT_URL=…` and `BOT_TOKEN=…`.
+- [ ] Slang QA, 30+ prompts (AGENTS.md 7.3). Optional: compare `gpt-oss-120b` with `qwen3.8-27b` on 10 of them by changing only the Worker's `MODEL` var; 120b wins a tie because it is the production model.
+- [ ] Use a second team member's Groq key for demo day. Free-tier limits are per account: 8,000 tokens/min and 200,000 tokens/day, about 3–5 chats a minute. A 429 from Groq already shows the offline reply instead of an error.
+- [ ] Real-phone test, including airplane mode (demo step 6).
+
+### How to test
+`flutter run` with no defines: the Bot tab answers offline from saved data. To try online, run the Worker locally (`bot.md` → "Running it") and pass `BOT_URL` and `BOT_TOKEN`.
+
+---
+
 ## 18 Dec — Advisor Bot in the four-tab shell
 
 Home and Bot use the same local greeting and budget providers. Tap **Ask the bot** or **Bot** to open the conversation. The temporary Reminders shortcuts are gone. The nickname stays on-device. Online requests include recent chat messages, category amounts, allowance, computed budget figures and upcoming deadline types and times.
