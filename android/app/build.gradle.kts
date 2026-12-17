@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.banaoexpress.jebkharch"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
