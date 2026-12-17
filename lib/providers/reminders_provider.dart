@@ -6,7 +6,7 @@ import '../services/notifications.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) => AppDatabase());
 
-/// Hidden demo switch (7.2): long-press the Reminders title to show the
+/// Hidden demo switch (7.2): long-press the app title on Home to show the
 /// "in 1 minute" lead time. In memory only.
 final demoModeProvider = NotifierProvider<DemoMode, bool>(DemoMode.new);
 
