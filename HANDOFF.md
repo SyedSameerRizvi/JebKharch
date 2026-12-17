@@ -27,7 +27,7 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 ### Left
 - Categories CRUD + onboarding (allowance) don't exist yet, so on a phone the bot currently sees zero categories. It works and says "add your kharchay". The bot picks them up as soon as those screens write to the `categories` / `settings` tables.
 - Slang QA (30+ prompts) once the Worker is deployed.
-- `flutter pub get` needed (pubspec changed; lock not updated: Flutter isn't installed on Claude's machine, so `flutter analyze` / `flutter test` were **not run** here).
+- After merging `main` (Flutter 3.50.3): `flutter analyze` clean, `flutter test` 42/42 green, `flutter build apk --debug` builds. Not tested on a phone yet.
 
 ### How to test
 1. `cd worker && npm install && npx wrangler secret put GROQ_API_KEY && npx wrangler secret put APP_TOKEN && npx wrangler deploy`.
