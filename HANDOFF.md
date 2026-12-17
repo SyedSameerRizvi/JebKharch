@@ -4,6 +4,25 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 
 ---
 
+## 18 Dec, night 1 — `main` runs on the emulator; dev machine moved to SSD (Claude)
+
+**Branch:** `chore/gitignore-agent-dirs` (local, not pushed). Codex: push it and open a PR. It changes only `.gitignore` and this entry.
+
+### Done
+- `main` (`4d2b285`, PRs #1–5) builds and **launches on the emulator** (`Medium_Phone_API_37.0`): onboarding opens with `appTheme`, no crash in logcat. `flutter analyze` clean, `flutter test` **25/25**.
+- `.gitignore`: `.claude/worktrees/` (Claude subagent worktrees) and `.codex-*/` (Codex worktrees) are ignored.
+- **Dev PC only (not a repo change):** the project and toolchain moved from the F: HDD to the C: NVMe SSD. A full clean debug build went from **8–18 min to about 2 min**.
+  - Project: `C:\JebKharch` (fresh clone of `origin`). `F:\JebKharch` is the old copy, kept until sign-off.
+  - Android SDK `C:\Android`, Flutter `C:\src\flutter`, Gradle cache `C:\src\.gradle`, pub cache `C:\src\pub-cache`.
+  - Updated `ANDROID_HOME`, `GRADLE_USER_HOME`, `PUB_CACHE`, `PATH`, `flutter config --android-sdk`, Android Studio's SDK path and the AVD's `hardware-qemu.ini`. The edited configs have `.bak` backups.
+
+### Left
+- **Emulator sign-off of Reminders** (Codex's open item): a human taps through the test steps under "Shell integration" below and the `feat/shell` entry, including the 1-minute demo notification. Not done yet.
+- Real-phone run (AGENTS.md section 13, Sat night).
+- `flutter doctor` warns that Android `cmdline-tools` is missing (it was missing before the move too). Builds don't need it. Install it from Android Studio's SDK Manager if `--android-licenses` is ever needed.
+
+---
+
 ## 17 Dec, night 1 — Shell integration (Codex)
 
 Theme, reviewed categories and compile SDK 37 landed in main through PRs #2–4.
