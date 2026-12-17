@@ -2,8 +2,11 @@ import '../models/category.dart';
 import 'snapshot.dart';
 
 /// Home / chat greeting (AGENTS.md 7.3): scripted, local, instant.
-String greeting(BotSnapshot s) {
-  const hi = 'Assalam o alaikum bestie 👋';
+String greeting(BotSnapshot s, {String? nickname}) {
+  final name = nickname == null || nickname.trim().isEmpty
+      ? 'bestie'
+      : nickname.trim();
+  final hi = 'Assalam o alaikum $name 👋';
   if (s.categories.isEmpty) {
     return '$hi Apne fixed kharchay Kharcha tab mein add kar, phir asli '
         'hisaab karte hain. Ya seedha kuch bhi pooch le.';

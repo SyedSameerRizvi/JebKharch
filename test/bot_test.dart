@@ -12,9 +12,24 @@ import 'package:jebkharch/services/bot_service.dart';
 
 void main() {
   final now = DateTime(2026, 12, 18, 12);
-  final bykea = Category(id: 1, name: 'Bykea', monthlyCost: 1200, createdAt: DateTime(2026));
-  final netflix = Category(id: 2, name: 'Netflix', monthlyCost: 1200, createdAt: DateTime(2026));
-  final canteen = Category(id: 3, name: 'Canteen', monthlyCost: 500, createdAt: DateTime(2026));
+  final bykea = Category(
+    id: 1,
+    name: 'Bykea',
+    monthlyCost: 1200,
+    createdAt: DateTime(2026),
+  );
+  final netflix = Category(
+    id: 2,
+    name: 'Netflix',
+    monthlyCost: 1200,
+    createdAt: DateTime(2026),
+  );
+  final canteen = Category(
+    id: 3,
+    name: 'Canteen',
+    monthlyCost: 500,
+    createdAt: DateTime(2026),
+  );
 
   BotSnapshot snap({
     int allowance = 25000,
@@ -28,63 +43,82 @@ void main() {
     now: at ?? now,
   );
 
-  group('buildSnapshot (user example: Rs 25,000, Bykea 1200, Netflix 1200)', () {
-    test('money math is done in Dart', () {
-      final s = snap();
-      expect(s.daysLeft, 14);
-      expect(s.total, 2400);
-      expect(s.free, 22600);
-      expect(s.dailyLimit, 1614);
-      expect(s.pctOf(s.total), 9);
-      expect(s.dailyIfDropped(netflix), 1700);
-      expect(s.overBy, 0);
-    });
-
-    test('categories sorted most expensive first', () {
-      final s = snap(cats: [canteen, bykea]);
-      expect(s.categories.map((c) => c.name), ['Bykea', 'Canteen']);
-    });
-
-    test('toJson has every key and never a reminder title', () {
-      final j = snap(
-        reminders: [
-          Reminder(id: 1, title: 'Ammi hospital bill', dueAt: DateTime(2026, 12, 20, 23, 59)),
-        ],
-      ).toJson();
-      expect(j.keys, containsAll([
-        'allowance', 'categories', 'total', 'pct_of_allowance', 'free',
-        'over_budget_by', 'days_left', 'daily_limit', 'upcoming',
-      ]));
-      expect((j['categories'] as List).first, {
-        'name': 'Bykea',
-        'cost': 1200,
-        'pct_of_allowance': 4,
-        'daily_limit_if_dropped': 1700,
+  group(
+    'buildSnapshot (user example: Rs 25,000, Bykea 1200, Netflix 1200)',
+    () {
+      test('money math is done in Dart', () {
+        final s = snap();
+        expect(s.daysLeft, 14);
+        expect(s.total, 2400);
+        expect(s.free, 22600);
+        expect(s.dailyLimit, 1614);
+        expect(s.pctOf(s.total), 9);
+        expect(s.dailyIfDropped(netflix), 1700);
+        expect(s.overBy, 0);
       });
-      expect(j['upcoming'], [{'kind': 'assignment', 'due': '2026-12-20T23:59'}]);
-      expect(jsonEncode(j).contains('Ammi'), isFalse);
-    });
 
-    test('zero allowance: no pct, no daily limit', () {
-      final s = snap(allowance: 0);
-      expect(s.pctOf(s.total), isNull);
-      expect(s.dailyLimit, 0);
-    });
+      test('categories sorted most expensive first', () {
+        final s = snap(cats: [canteen, bykea]);
+        expect(s.categories.map((c) => c.name), ['Bykea', 'Canteen']);
+      });
 
-    test('over budget', () {
-      final s = snap(allowance: 2000);
-      expect(s.overBy, 400);
-      expect(s.dailyLimit, 0);
-    });
+      test('toJson has every key and never a reminder title', () {
+        final j = snap(
+          reminders: [
+            Reminder(
+              id: 1,
+              title: 'Ammi hospital bill',
+              dueAt: DateTime(2026, 12, 20, 23, 59),
+            ),
+          ],
+        ).toJson();
+        expect(
+          j.keys,
+          containsAll([
+            'allowance',
+            'categories',
+            'total',
+            'pct_of_allowance',
+            'free',
+            'over_budget_by',
+            'days_left',
+            'daily_limit',
+            'upcoming',
+          ]),
+        );
+        expect((j['categories'] as List).first, {
+          'name': 'Bykea',
+          'cost': 1200,
+          'pct_of_allowance': 4,
+          'daily_limit_if_dropped': 1700,
+        });
+        expect(j['upcoming'], [
+          {'kind': 'assignment', 'due': '2026-12-20T23:59'},
+        ]);
+        expect(jsonEncode(j).contains('Ammi'), isFalse);
+      });
 
-    test('last day of month counts today', () {
-      expect(snap(at: DateTime(2026, 12, 31, 20)).daysLeft, 1);
-    });
+      test('zero allowance: no pct, no daily limit', () {
+        final s = snap(allowance: 0);
+        expect(s.pctOf(s.total), isNull);
+        expect(s.dailyLimit, 0);
+      });
 
-    test('negative allowance clamps to 0', () {
-      expect(snap(allowance: -500).allowance, 0);
-    });
-  });
+      test('over budget', () {
+        final s = snap(allowance: 2000);
+        expect(s.overBy, 400);
+        expect(s.dailyLimit, 0);
+      });
+
+      test('last day of month counts today', () {
+        expect(snap(at: DateTime(2026, 12, 31, 20)).daysLeft, 1);
+      });
+
+      test('negative allowance clamps to 0', () {
+        expect(snap(allowance: -500).allowance, 0);
+      });
+    },
+  );
 
   test('rs formats rupees', () {
     expect(formatRs(0), 'Rs 0');
@@ -103,7 +137,10 @@ void main() {
     });
 
     test('never sets reminders, points to the tab', () {
-      expect(fallbackReply(snap(), 'kal 5 baje yaad dila dena'), contains('Reminders tab'));
+      expect(
+        fallbackReply(snap(), 'kal 5 baje yaad dila dena'),
+        contains('Reminders tab'),
+      );
     });
 
     test('zero data does not crash', () {
@@ -112,12 +149,22 @@ void main() {
     });
 
     test('quotes the next deadline', () {
-      final s = snap(reminders: [Reminder(id: 1, title: 'OS', dueAt: DateTime(2026, 12, 20, 23, 59))]);
-      expect(fallbackReply(s, 'kya scene hai'), contains('Sun 20 Dec, 11:59 PM'));
+      final s = snap(
+        reminders: [
+          Reminder(id: 1, title: 'OS', dueAt: DateTime(2026, 12, 20, 23, 59)),
+        ],
+      );
+      expect(
+        fallbackReply(s, 'kya scene hai'),
+        contains('Sun 20 Dec, 11:59 PM'),
+      );
     });
 
     test('over budget', () {
-      expect(fallbackReply(snap(allowance: 2000), 'kya scene hai'), contains('Rs 400 upar'));
+      expect(
+        fallbackReply(snap(allowance: 2000), 'kya scene hai'),
+        contains('Rs 400 upar'),
+      );
     });
   });
 
@@ -143,6 +190,39 @@ void main() {
     const hist = <ChatMsg>[(role: 'user', content: 'netflix chor dun?')];
     final fallback = fallbackReply(s, 'netflix chor dun?');
 
+    test(
+      'wire payload omits reminder titles and replies preserve UTF-8',
+      () async {
+        final budget = snap(
+          reminders: [
+            Reminder(
+              id: 1,
+              title: 'Private appointment',
+              dueAt: DateTime(2026, 12, 19, 9),
+            ),
+          ],
+        );
+        late http.Request sent;
+        const reply = 'جیب خرچ 👋';
+        final bot = BotService(
+          url: 'https://bot.test',
+          client: MockClient((request) async {
+            sent = request;
+            return http.Response.bytes(
+              utf8.encode(jsonEncode({'reply': reply})),
+              200,
+            );
+          }),
+        );
+        expect(await bot.reply(budget, hist), reply);
+        final payload = utf8.decode(sent.bodyBytes);
+        expect(payload, isNot(contains('Private appointment')));
+        expect(jsonDecode(payload)['snapshot']['upcoming'], [
+          {'kind': 'assignment', 'due': '2026-12-19T09:00'},
+        ]);
+      },
+    );
+
     test('no BOT_URL: offline fallback, no request', () async {
       var calls = 0;
       final bot = BotService(
@@ -156,23 +236,28 @@ void main() {
       expect(calls, 0);
     });
 
-    test('200: returns proxy reply, sends snapshot + messages + token', () async {
-      late http.Request sent;
-      final bot = BotService(
-        url: 'https://bot.test',
-        token: 'tok',
-        client: MockClient((req) async {
-          sent = req;
-          return http.Response('{"reply":"yo"}', 200);
-        }),
-      );
-      expect(await bot.reply(s, hist), 'yo');
-      expect(sent.url.toString(), 'https://bot.test/chat');
-      expect(sent.headers['x-jeb-token'], 'tok');
-      final body = jsonDecode(sent.body) as Map;
-      expect((body['snapshot'] as Map)['total'], 2400);
-      expect(body['messages'], [{'role': 'user', 'content': 'netflix chor dun?'}]);
-    });
+    test(
+      '200: returns proxy reply, sends snapshot + messages + token',
+      () async {
+        late http.Request sent;
+        final bot = BotService(
+          url: 'https://bot.test',
+          token: 'tok',
+          client: MockClient((req) async {
+            sent = req;
+            return http.Response('{"reply":"yo"}', 200);
+          }),
+        );
+        expect(await bot.reply(s, hist), 'yo');
+        expect(sent.url.toString(), 'https://bot.test/chat');
+        expect(sent.headers['x-jeb-token'], 'tok');
+        final body = jsonDecode(sent.body) as Map;
+        expect((body['snapshot'] as Map)['total'], 2400);
+        expect(body['messages'], [
+          {'role': 'user', 'content': 'netflix chor dun?'},
+        ]);
+      },
+    );
 
     test('500: fallback', () async {
       final bot = BotService(

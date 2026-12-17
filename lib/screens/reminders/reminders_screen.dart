@@ -3,8 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/reminder.dart';
 import '../../providers/reminders_provider.dart';
-import '../categories/categories_screen.dart'; // temp: remove when the 4-tab shell lands
-import '../chat/chat_screen.dart'; // temp: remove when the 4-tab shell lands
 import 'reminder_form_screen.dart';
 
 /// Reminders tab (AGENTS.md 7.2): upcoming first, overdue highlighted, done at
@@ -16,36 +14,7 @@ class RemindersScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final reminders = ref.watch(remindersProvider);
     return Scaffold(
-      appBar: AppBar(
-        // Long-press = hidden demo switch for the "in 1 minute" lead time.
-        title: GestureDetector(
-          onLongPress: () {
-            ref.read(demoModeProvider.notifier).toggle();
-            final on = ref.read(demoModeProvider);
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(on ? 'Demo mode on 🎬' : 'Demo mode off')),
-            );
-          },
-          child: const Text('Reminders'),
-        ),
-        actions: [
-          // temp: remove both when the 4-tab shell lands
-          IconButton(
-            icon: const Icon(Icons.account_balance_wallet_outlined),
-            tooltip: 'Open Kharcha',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const CategoriesScreen()),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Ask the bot',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const ChatScreen()),
-            ),
-            icon: const Text('🤖', style: TextStyle(fontSize: 22)),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Reminders')),
       body: reminders.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => const Center(

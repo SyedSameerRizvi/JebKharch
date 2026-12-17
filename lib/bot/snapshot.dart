@@ -67,4 +67,3 @@ BotSnapshot buildSnapshot({
   // Day 0 of next month = last day of this month.
   daysLeft: DateTime(now.year, now.month + 1, 0).day - now.day + 1,
 );
-

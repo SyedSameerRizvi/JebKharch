@@ -43,7 +43,10 @@ void main() {
     final field = find.byType(TextFormField);
     await tester.enterText(field, '12.50');
     await tap('Save');
-    expect(find.text('Whole rupees only, e.g. 1100'), findsOneWidget);
+    expect(find.text('Whole rupees only, e.g. 25000'), findsOneWidget);
+    await tester.enterText(field, '0');
+    await tap('Save');
+    expect(find.text('Rs 1 to Rs 1,000,000'), findsOneWidget);
     await tester.enterText(field, '24000');
     await tap('Save');
     expect(find.textContaining('Rs 24,000 allowance'), findsOneWidget);

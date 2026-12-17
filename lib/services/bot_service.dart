@@ -44,7 +44,7 @@ class BotService {
           )
           .timeout(timeout);
       if (res.statusCode == 200) {
-        final reply = (jsonDecode(res.body) as Map)['reply'];
+        final reply = (jsonDecode(utf8.decode(res.bodyBytes)) as Map)['reply'];
         if (reply is String && reply.trim().isNotEmpty) return reply.trim();
       }
     } catch (_) {

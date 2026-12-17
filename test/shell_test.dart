@@ -1,0 +1,89 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:jebkharch/app.dart';
+import 'package:jebkharch/models/category.dart';
+import 'package:jebkharch/models/reminder.dart';
+import 'package:jebkharch/providers/categories_provider.dart';
+import 'package:jebkharch/providers/reminders_provider.dart';
+
+// sqflite does not run in `flutter test`, so every DB-backed provider is faked.
+class _Cats extends CategoriesNotifier {
+  _Cats(this.list);
+  final List<Category> list;
+  @override
+  Future<List<Category>> build() async => list;
+}
+
+class _Allowance extends AllowanceNotifier {
+  _Allowance(this.value);
+  final int value;
+  @override
+  Future<int> build() async => value;
+}
+
+class _Reminders extends RemindersNotifier {
+  @override
+  Future<List<Reminder>> build() async => [];
+}
+
+Widget _app({bool onboarded = true, int allowance = 0, List<Category> cats = const []}) =>
+    ProviderScope(
+      overrides: [
+        onboardedProvider.overrideWith((ref) async => onboarded),
+        nicknameProvider.overrideWith((ref) async => null),
+        categoriesProvider.overrideWith(() => _Cats(cats)),
+        allowanceProvider.overrideWith(() => _Allowance(allowance)),
+        remindersProvider.overrideWith(_Reminders.new),
+      ],
+      child: const JebKharchApp(),
+    );
+
+void main() {
+  testWidgets('shell: 4 tabs, empty data does not crash, Ask the bot switches tab', (t) async {
+    await t.pumpWidget(_app());
+    await t.pumpAndSettle();
+    for (final l in ['Home', 'Kharcha', 'Reminders', 'Bot']) {
+      expect(find.text(l), findsWidgets);
+    }
+    expect(find.textContaining('Allowance set nahi hai'), findsWidgets);
+    expect(find.text('Koi deadline nahi abhi. Chill 😌'), findsOneWidget);
+
+    await t.tap(find.text('Ask the bot'));
+    await t.pumpAndSettle();
+    expect(find.text('JebKharch Bot'), findsOneWidget);
+  });
+
+  testWidgets('home shows total, % and free money', (t) async {
+    await t.pumpWidget(_app(
+      allowance: 25000,
+      cats: [Category(name: 'Netflix', monthlyCost: 5000, createdAt: DateTime(2026))],
+    ));
+    await t.pumpAndSettle();
+    expect(find.text('20% of Rs 25,000 allowance'), findsOneWidget);
+    expect(find.textContaining('Free: Rs 20,000'), findsOneWidget);
+  });
+
+  testWidgets('not onboarded shows allowance step and validates it', (t) async {
+    await t.pumpWidget(_app(onboarded: false));
+    await t.pumpAndSettle();
+    expect(find.text('Monthly allowance'), findsOneWidget);
+    await t.tap(find.text('Next'));
+    await t.pumpAndSettle();
+    expect(find.text('Whole rupees only, e.g. 25000'), findsOneWidget);
+  });
+
+  testWidgets('home fits 360 dp wide with 2x font', (t) async {
+    t.view.physicalSize = const Size(360, 740);
+    t.view.devicePixelRatio = 1;
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await t.pumpWidget(_app(
+      allowance: 25000,
+      cats: [Category(name: 'Netflix', monthlyCost: 30000, createdAt: DateTime(2026))],
+    ));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+  });
+}

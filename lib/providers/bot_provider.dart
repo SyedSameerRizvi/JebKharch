@@ -20,10 +20,19 @@ Future<BotSnapshot> loadSnapshot(AppDatabase db) async => buildSnapshot(
 
 /// For the greeting. Re-reads when the chat screen reopens.
 final snapshotProvider = FutureProvider.autoDispose<BotSnapshot>((ref) {
-  ref.watch(remindersProvider);
-  ref.watch(categoriesProvider);
-  ref.watch(allowanceProvider);
-  return loadSnapshot(ref.read(databaseProvider));
+  final sources = (
+    ref.watch(allowanceProvider.future),
+    ref.watch(categoriesProvider.future),
+    ref.watch(remindersProvider.future),
+  );
+  return sources.wait.then(
+    (values) => buildSnapshot(
+      allowance: values.$1,
+      categories: values.$2,
+      reminders: values.$3,
+      now: DateTime.now(),
+    ),
+  );
 });
 
 /// Chat history, in memory only (AGENTS.md 7.3). The last message being the
