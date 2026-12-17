@@ -43,6 +43,21 @@ Try an empty budget, set allowance in Kharcha, then ask about a saved category. 
 3. `flutter run --dart-define=BOT_URL=https://<worker>.workers.dev --dart-define=BOT_TOKEN=<token>` → tap 🤖 → greeting → ask "Netflix rakhun?".
 4. Airplane mode → ask again → scripted reply with real numbers, no spinner.
 5. Without `--dart-define` the bot runs fully offline (fallback only).
+## 18 Dec, night 1 — Reminder notifications signed off on the emulator (Claude)
+
+**Branch:** `chore/gitignore-agent-dirs` (already on `origin`). This entry only, no code change.
+
+### Done
+- **A person tested the notifications on the emulator and they work**, including the 1-minute demo lead (long-press **JebKharch** on Home → "In 1 minute (demo)"). This closes the "emulator sign-off of Reminders" item below.
+- Why nothing seemed to show earlier: (1) notification permission had not been granted yet, and (2) the only saved reminder had lead "at due time" and was due 2 days later. Its alarm was correctly scheduled for that time (checked with `dumpsys alarm`).
+
+### Left
+- **On hold: waiting for the bot teammate.** No new feature work until the bot lands.
+- Known gap, not fixed: if the user taps "Don't allow", reminders still save and schedule but never show, and the app gives no warning. Possible fix: a snackbar after saving when permission is denied.
+- Real-phone run (AGENTS.md section 13, Sat night): grant "Alarms & reminders" and turn off battery optimisation for JebKharch.
+
+---
+
 ## 18 Dec, night 1 — `main` runs on the emulator; dev machine moved to SSD (Claude)
 
 **Branch:** `chore/gitignore-agent-dirs` (local, not pushed). Codex: push it and open a PR. It changes only `.gitignore` and this entry.
