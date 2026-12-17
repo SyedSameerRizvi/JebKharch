@@ -75,4 +75,15 @@ void main() {
       expect(validateCost('${p.cost}'), isNull);
     }
   });
+
+  test('validateAllowance: 1..1,000,000 whole rupees', () {
+    expect(validateAllowance(''), isNotNull);
+    expect(validateAllowance('0'), isNotNull);
+    expect(validateAllowance('-5'), isNotNull);
+    expect(validateAllowance('1000001'), isNotNull);
+    expect(validateAllowance('2500.5'), isNotNull);
+    expect(validateAllowance('1'), isNull);
+    expect(validateAllowance(' 25000 '), isNull);
+    expect(validateAllowance('1000000'), isNull);
+  });
 }

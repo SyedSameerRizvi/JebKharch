@@ -45,3 +45,13 @@ class AllowanceNotifier extends AsyncNotifier<int> {
     state = AsyncData(pkr);
   }
 }
+
+/// Whether onboarding finished. Invalidate after `setOnboarded()`.
+final onboardedProvider = FutureProvider<bool>(
+  (ref) => ref.read(databaseProvider).isOnboarded(),
+);
+
+/// Optional nickname for the Home greeting.
+final nicknameProvider = FutureProvider<String?>(
+  (ref) => ref.read(databaseProvider).getNickname(),
+);

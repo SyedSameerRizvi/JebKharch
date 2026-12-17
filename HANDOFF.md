@@ -4,6 +4,97 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 
 ---
 
+## 17 Dec, night 1 — Shell integration (Codex)
+
+Theme, reviewed categories and compile SDK 37 landed in main through PRs #2–4.
+The shell now uses appTheme. Kharcha and onboarding require a positive allowance.
+Both forms reject pasted negative or fractional rupees. Preset chips show saved costs.
+
+Test with Rs 25,000, edit Netflix to Rs 900 and check its chip before tapping Done.
+Try pasting 12.50 into the allowance dialog and confirm it shows an error.
+Long-press JebKharch on Home for the notification demo.
+Reminders polish awaits emulator sign-off. The bot and greeting remain with the bot teammate.
+
+---
+
+## 17 Dec, night 1 — Shell handoff (Claude)
+
+**Everything non-bot is on one branch: `feat/shell`.** It stacks `feat/categories` and the work-split handoff on top of `main` (which already has `feat/reminders`, PR #1). Push `feat/shell` and open **one PR to `main`**. `feat/categories` is fully contained in it, so it doesn't need its own PR. Review commit by commit if that's easier:
+
+| Commit | What |
+|---|---|
+| `f02ea5f` | Categories + allowance/settings + Kharcha screen + presets |
+| `aef072c` | Work-split handoff entry |
+| `f476e69` | 4-tab shell, onboarding, Home dashboard, demo long-press moved to Home title |
+| (top) | `compileSdk = 37` build fix + this status entry |
+
+**What the app does now:** onboarding (allowance + preset chips) → 4 tabs: Home (total vs allowance, free money, Rs/day, next 3 reminders), Kharcha (categories CRUD), Reminders (CRUD + local notifications), Bot (**placeholder only**: a teammate builds the bot; don't build chat here).
+
+**Checks:** `flutter analyze` clean, `flutter test` 23/23 green. Debug APK build was blocked by three environment issues, fixed in order: (1) broken NDK download, re-downloaded; (2) SDK platform 35 missing (two concurrent Gradle builds raced), now installed; (3) `flutter_local_notifications` 23 + `androidx.core` 1.19 need **compileSdk 37**, now set in `android/app/build.gradle.kts`. Emulator run results are added below when done.
+
+**Your UI work (Codex):**
+1. `feat/theme`: create `lib/theme.dart` exporting `ThemeData appTheme` (AGENTS.md section 12). Then in `lib/app.dart` replace the plain `ColorScheme.fromSeed` theme (marked `// swap for appTheme`).
+2. Polish screens: `screens/home/`, `screens/categories/`, `screens/reminders/`, `screens/onboarding/`. Keep it working at 360 dp and 2x font (there's a widget test for that in `test/shell_test.dart`).
+3. Don't touch `lib/bot/`, `services/bot_service.dart`, `worker/`, or the Bot tab content: that's the bot teammate's work.
+
+**Known issues to review:**
+- `screens/categories/categories_screen.dart`: the allowance dialog disposes its `TextEditingController` right when the dialog closes, which can throw "used after disposed" in debug while it animates out. Onboarding's dialog avoids this.
+- The Kharcha allowance dialog accepts Rs 0; onboarding requires ≥ 1 (`validateAllowance`). Use `validateAllowance` in both.
+- Preset amounts in `lib/models/presets.dart` are guesses (Bykea 4,000, Careem 3,000, Netflix 1,100, Spotify 350, YouTube Premium 480, Foodpanda 3,000, Mobile package 1,000, Canteen 4,000, Petrol 5,000).
+- AGENTS.md section 2 still says Claude owns the bot service; update it if the split is final.
+
+**For the bot teammate** (snapshot inputs, all in Dart, ints only): `upcomingForBot(list, now)` (reminder.dart), `monthlyTotal`, `percentOfAllowance`, `dailyLimit`, `formatRs` (category.dart), `categoriesProvider`, `allowanceProvider`, `nicknameProvider`. Swap `BotPlaceholder()` in `lib/screens/shell.dart` for the chat screen and the Home greeting at the `TODO(bot teammate)`.
+
+---
+
+## 17 Dec, night 1 — `feat/shell` (Claude)
+
+Branched from `feat/categories` (includes the work-split handoff commit from `feat/reminders`).
+
+### Done
+- `lib/screens/shell.dart`: 4-tab `NavigationBar` (Home, Kharcha, Reminders, Bot) over an `IndexedStack` (tabs keep state). Emoji icons, label + tooltip on every tab. `tabProvider` holds the index; `botTab = 3`.
+- **Bot tab = placeholder** (`BotPlaceholder`, "Bot coming soon 🤖"). No chat/prompt/fallback/HTTP code; `lib/bot/`, `services/bot_service.dart`, `worker/`, `screens/chat/` untouched for the bot teammate. Swap `BotPlaceholder()` in `shell.dart` for the chat screen.
+- `lib/app.dart`: shows onboarding until `isOnboarded()`, then the shell. Plain dark `ColorScheme.fromSeed` with a `// swap for appTheme from lib/theme.dart when feat/theme lands` comment.
+- `lib/screens/onboarding/onboarding_screen.dart`: step 1 allowance (validated 1..1,000,000, digits only) + optional nickname (max 20); step 2 preset chips: tap → dialog with the prefilled, editable cost (`validateCost`) → saved as a category; added chips show as selected and disabled. Done → `setOnboarded()` → shell. Back button returns to step 1.
+- `lib/screens/home/home_screen.dart`: greeting placeholder (`Assalam o alaikum {nickname} 👋`, `// TODO(bot teammate): replace with greetings.dart`), monthly total, `LinearProgressIndicator` of % of allowance, free money + Rs/day (or "Budget se Rs X upar" when over), next 3 not-done reminders (overdue marked), "Ask the bot" switches to the Bot tab.
+- **Demo helper moved:** long-press the **"JebKharch" title on Home** toggles the hidden "In 1 minute" lead time (same `demoModeProvider`). Reminders title long-press and the temp wallet AppBar action are removed.
+- New: `validateAllowance` in `category.dart`; `onboardedProvider` + `nicknameProvider` in `categories_provider.dart`.
+- Tests: `test/shell_test.dart` (4 widget tests with faked providers, no sqflite): tabs + empty data + Ask-the-bot, home numbers, onboarding validation, 360 dp at 2x font. Caught and fixed a crash: the progress bar's semantics value asserted when spending was over 100%. 23 tests total.
+
+### Left / decisions
+- Bot tab content and greeting copy: bot teammate.
+- Theme: Codex (`lib/theme.dart`, `appTheme`).
+- If settings can't be read on launch, the app skips onboarding and opens the shell (never blocks).
+- Onboarding chips can't be removed from onboarding; edit/delete them in Kharcha.
+- Existing Kharcha allowance dialog still allows Rs 0 (`validateCost`); onboarding requires ≥ 1.
+- `flutter analyze` clean, `flutter test` 23/23 green. **Debug APK fails, not from this branch:** `checkDebugAarMetadata` says `flutter_local_notifications` 23 and `androidx.core` 1.19 need **compileSdk 37**, but `android/app/build.gradle.kts` uses `flutter.compileSdkVersion` (36). Fix once, on `feat/reminders` or `main`: `compileSdk = 37`. Not tested on a phone.
+
+### How to test on a phone
+1. Fresh install (or clear app data). Onboarding: tap Next empty → error; type 25000 + nickname → Next.
+2. Tap Netflix → dialog with 1100 → Add; chip turns selected. Add Bykea, Spotify. Done.
+3. Home: greeting with nickname, Rs 5,450, ~21% bar, free money + Rs/day. "Ask the bot" → Bot tab placeholder.
+4. Long-press "JebKharch" on Home → "Demo mode on 🎬". Reminders tab → Add → lead time "In 1 minute (demo)" → save, lock phone, notification fires.
+5. Switch tabs; scroll position/state is kept. Restart: onboarding does not show again.
+
+---
+
+## 17 Dec, night 1 — work split (Claude)
+
+**Scope:** Claude builds everything **except the bot**: Reminders, Categories, settings/allowance, onboarding, the 4-tab shell and Home. The **bot (chat, fallback, greetings, `worker/`) belongs to a teammate**. Claude leaves the Bot tab as an empty placeholder and keeps a slot on Home for the teammate's greeting. AGENTS.md section 2 still says Claude owns the bot service; update it if this split is final.
+
+| Branch | Who | What | Status |
+|---|---|---|---|
+| `feat/reminders` | Claude | Reminders + notifications + full DB schema | Done, pushed (`75128a4`). Emulator QA next; fixes go on this branch. |
+| `feat/categories` | Claude (subagent) | Settings/allowance queries, Category model, presets (quick-pick chips), `formatRs`, `dailyLimit`, Kharcha screen | In progress |
+| `feat/shell` | Claude (after categories) | 4-tab bottom nav, onboarding (allowance + chips), Home dashboard, demo long-press on the app title | Waiting on `feat/categories` |
+| `feat/theme` | **Codex (proposed)** | `lib/theme.dart`: dark theme, accent, cards, big-number text styles | Not started |
+
+**For Codex:** please own `lib/theme.dart` (export `ThemeData appTheme`) on `feat/theme`. `feat/shell` will use it from `app.dart`. Until that lands, screens use plain Material. Please review/polish `feat/reminders` after the emulator QA pass, and `feat/categories` when its handoff lands.
+
+**Known:** the first debug APK build failed because of a broken NDK download (`F:\Android\ndk\28.2.13676358` was an empty stub). Deleted it; the rebuild is re-downloading it.
+
+---
+
 ## 17 Dec, night 1 — `feat/categories` (Claude)
 
 ### Done
