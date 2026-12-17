@@ -20,7 +20,7 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 - Added `http` (allowed in AGENTS.md 5).
 
 ### Decisions / defaults used
-- **LLM: Groq `llama-3.3-70b-versatile`** (team choice, 17 Dec; `MODEL` var in `wrangler.toml`). Plain `fetch` to Groq's OpenAI-compatible API, no SDK. Non-reasoning model, so no `<think>` output. Watch Roman Urdu quality in slang QA; `openai/gpt-oss-120b` is the fallback option to try.
+- **LLM: Groq `openai/gpt-oss-120b`** (team chose Groq 17 Dec; Llama is not enabled on the team key). Reasoning `low` + `hidden`, ~1 s replies. Worker adds `hours_until_due` per deadline so the model never does date math.
 - Section 4 defaults used: proxy + scripted fallback, Roman Urdu + English slang.
 - No allowance set → bot asks for it, no daily limit shown.
 

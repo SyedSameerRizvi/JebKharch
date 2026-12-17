@@ -57,6 +57,14 @@ export default {
       return json({ error: "bad request" }, 400);
     }
 
+    // Code does the date math too: hours left per deadline (due is Karachi local time, UTC+5, no DST).
+    if (Array.isArray(snapshot.upcoming)) {
+      snapshot.upcoming = snapshot.upcoming.slice(0, 3).map((u) => {
+        const ms = Date.parse(`${u?.due}:00+05:00`) - Date.now();
+        return { kind: u?.kind, due: u?.due, hours_until_due: Number.isNaN(ms) ? null : Math.floor(ms / 3_600_000) };
+      });
+    }
+
     const now = new Date().toLocaleString("en-GB", {
       timeZone: "Asia/Karachi",
       dateStyle: "full",
@@ -71,9 +79,11 @@ export default {
           "content-type": "application/json",
         },
         body: JSON.stringify({
-          model: env.MODEL || "llama-3.3-70b-versatile",
-          max_completion_tokens: 300, // replies are 1-3 sentences
-          temperature: 0.7,
+          model: env.MODEL || "openai/gpt-oss-120b",
+          // Reasoning model: keep thinking short (8 s app timeout) and out of the reply.
+          reasoning_effort: "low",
+          reasoning_format: "hidden",
+          max_completion_tokens: 1024, // includes reasoning tokens; replies are 1-3 sentences
           messages: [
             {
               role: "system",

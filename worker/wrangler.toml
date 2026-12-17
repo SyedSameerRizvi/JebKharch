@@ -3,8 +3,9 @@ main = "src/index.js"
 compatibility_date = "2026-12-01"
 
 [vars]
-# Groq production model, non-reasoning (no <think> output). Team choice, 17 Dec.
-MODEL = "llama-3.3-70b-versatile"
+# Groq production model (team chose Groq 17 Dec). Llama isn't enabled on the
+# team key; reasoning is hidden in index.js.
+MODEL = "openai/gpt-oss-120b"
 
 # Secrets (never in git):
 #   npx wrangler secret put GROQ_API_KEY

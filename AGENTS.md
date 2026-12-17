@@ -65,7 +65,7 @@ If a decision changes, update it **here** in the same PR.
 | HTTP | `http` | Bot calls to the proxy |
 | Charts (nice-to-have) | `fl_chart` | Spending pie on home |
 | Bot proxy | Cloudflare Worker (`worker/`) | Holds the LLM API key as a secret |
-| LLM | **Groq `llama-3.3-70b-versatile`** (decided 17 Dec) | Via the Worker; key in Worker secret `GROQ_API_KEY` |
+| LLM | **Groq `openai/gpt-oss-120b`** (decided 17 Dec) | Via the Worker; key in Worker secret `GROQ_API_KEY` |
 
 Do not add packages beyond this list without a one-line reason in the PR.
 
