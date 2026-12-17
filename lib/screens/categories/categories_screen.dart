@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -91,18 +90,19 @@ class _Header extends ConsumerWidget {
 
 Future<void> _editAllowance(BuildContext context, WidgetRef ref, int current) async {
   final form = GlobalKey<FormState>();
-  final ctrl = TextEditingController(text: current > 0 ? '$current' : '');
+  late int allowance;
   final value = await showDialog<int>(
     context: context,
     builder: (c) => AlertDialog(
+      scrollable: true,
       title: const Text('Monthly allowance (Rs)'),
       content: Form(
         key: form,
         child: TextFormField(
-          controller: ctrl,
+          initialValue: current > 0 ? '$current' : '',
+          onSaved: (text) => allowance = int.parse(text!.trim()),
           autofocus: true,
           keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           decoration: const InputDecoration(hintText: '25000', prefixText: 'Rs '),
           validator: validateCost,
         ),
@@ -112,7 +112,8 @@ Future<void> _editAllowance(BuildContext context, WidgetRef ref, int current) as
         TextButton(
           onPressed: () {
             if (form.currentState!.validate()) {
-              Navigator.pop(c, int.parse(ctrl.text.trim()));
+              form.currentState!.save();
+              Navigator.pop(c, allowance);
             }
           },
           child: const Text('Save'),
@@ -120,8 +121,15 @@ Future<void> _editAllowance(BuildContext context, WidgetRef ref, int current) as
       ],
     ),
   );
-  ctrl.dispose();
-  if (value != null) await ref.read(allowanceProvider.notifier).set(value);
+  if (value == null || !context.mounted) return;
+  try {
+    await ref.read(allowanceProvider.notifier).set(value);
+  } catch (_) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Allowance save nahi hua. Try again.')),
+    );
+  }
 }
 
 class _CategoryTile extends ConsumerWidget {
@@ -151,7 +159,15 @@ class _CategoryTile extends ConsumerWidget {
               ],
             ),
           );
-          if (ok == true) await ref.read(categoriesProvider.notifier).delete(c);
+          if (ok != true || !context.mounted) return;
+          try {
+            await ref.read(categoriesProvider.notifier).delete(c);
+          } catch (_) {
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Delete nahi hua. Try again.')),
+            );
+          }
         },
       ),
     );

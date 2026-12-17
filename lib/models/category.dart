@@ -78,7 +78,7 @@ String? validateCategoryName(String? v) {
 }
 
 String? validateCost(String? v) {
-  final n = int.tryParse(v?.trim() ?? '');
+  final n = int.tryParse(v?.trim() ?? '', radix: 10);
   if (n == null) return 'Whole rupees only, e.g. 1100';
   if (n < 0 || n > Category.maxCost) return 'Rs 0 to ${formatRs(Category.maxCost)}';
   return null;
