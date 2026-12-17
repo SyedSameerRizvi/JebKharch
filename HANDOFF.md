@@ -4,6 +4,28 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 
 ---
 
+## 18 Dec — Online bot running end to end on the emulator (Claude)
+
+**Branch:** `docs/bot-review` (local, not pushed). **Codex: push it and open the PR into `Development-Branch`** (not `main`); a human merges. It changes only `HANDOFF.md` and adds `bot.md`, with no code change.
+
+### Done
+- **The online bot works on the emulator: app → local Worker → Groq → reply.** The Worker log shows 5 chats from the app answered `200 OK` in 0.4–1.1 s, so the replies came from Groq, not the offline fallback.
+- Plain `http://10.0.2.2:8787` works from the emulator's debug build. **No cleartext or manifest change was needed.**
+- Direct `curl` test: a Roman Urdu reply in 1.5 s that quoted only snapshot numbers; a call without the token got `401`.
+
+### How to run it (dev PC)
+1. Create `worker/.dev.vars` with two lines, `GROQ_API_KEY=gsk_…` and `APP_TOKEN=<any string>`. It is gitignored. **Watch out:** Notepad saves it as `.dev.vars.txt`, which the Worker ignores and git does **not** ignore. Rename it.
+2. `cd worker && npm ci && npx wrangler dev --ip 0.0.0.0 --port 8787`. `npm` warns it skipped the `esbuild`/`workerd` install scripts; the Worker runs fine anyway. If an `npm install` is interrupted, delete `node_modules` and run `npm ci` again (a half-finished install breaks `wrangler` with `Cannot find module './datasets/datasets.js'`).
+3. `flutter run --dart-define=BOT_URL=http://10.0.2.2:8787 --dart-define=BOT_TOKEN=<same APP_TOKEN>`. The Bot tab header reads "AI with offline fallback" when `BOT_URL` is set.
+4. Check: each chat should add a `POST /chat 200 OK` line to the `wrangler dev` output. No new line means the app used the offline fallback.
+
+### Left
+- [ ] **Deploy the Worker** (`npx wrangler login`, `secret put GROQ_API_KEY` and `APP_TOKEN`, `deploy`) and build the demo APK with the `workers.dev` URL. The real phone can't use `10.0.2.2`, and the demo must not depend on a laptop. `https://` also avoids any cleartext question on release builds.
+- [ ] Slang QA, 30+ prompts. One wording issue seen in testing: the model called Netflix "11% of total kharcha" when the snapshot value is % of **allowance**. Tighten the prompt line if it repeats.
+- [ ] Demo-day Groq key, real-phone test, key rotation: unchanged from the entry below.
+
+---
+
 ## 18 Dec — Bot review: `bot.md` checked against `main` (Claude)
 
 **Branch:** `docs/bot-review`, from `main` at `083b610` ("PR#11"). Local, not pushed. Codex: push it and open a PR. It adds `bot.md` and this entry, with no code change.
