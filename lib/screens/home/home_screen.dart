@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../bot/greetings.dart';
+import '../../providers/bot_provider.dart';
 import '../../models/category.dart';
 import '../../models/reminder.dart';
 import '../../providers/categories_provider.dart';
@@ -44,13 +46,17 @@ class HomeScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // TODO(bot teammate): replace with greetings.dart
           Card(
             margin: const EdgeInsets.only(bottom: 12),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                'Assalam o alaikum${nickname == null || nickname.isEmpty ? '' : ' $nickname'} 👋',
+                ref
+                        .watch(snapshotProvider)
+                        .whenOrNull(
+                          data: (s) => greeting(s, nickname: nickname),
+                        ) ??
+                    'Assalam o alaikum${nickname == null || nickname.isEmpty ? '' : ' $nickname'} 👋',
                 style: text.titleMedium,
               ),
             ),

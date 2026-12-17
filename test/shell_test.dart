@@ -51,7 +51,7 @@ void main() {
 
     await t.tap(find.text('Ask the bot'));
     await t.pumpAndSettle();
-    expect(find.text('Bot coming soon 🤖'), findsOneWidget);
+    expect(find.text('JebKharch Bot'), findsOneWidget);
   });
 
   testWidgets('home shows total, % and free money', (t) async {
