@@ -1,4 +1,5 @@
 import '../models/reminder.dart';
+import '../models/category.dart';
 import 'snapshot.dart';
 
 final _reminderAsk = RegExp(r'yaad|remind|alarm|notif');
@@ -27,29 +28,29 @@ String fallbackReply(BotSnapshot s, String message) {
   if (hit != null) {
     final pct = s.pctOf(hit.monthlyCost);
     parts.add(
-      '${hit.name} pe ${rs(hit.monthlyCost)}/month ja raha hai'
+      '${hit.name} pe ${formatRs(hit.monthlyCost)}/month ja raha hai'
       '${pct != null ? ', $pct% of your jeb kharch' : ''}.',
     );
     if (s.allowance > 0) {
       parts.add(
-        'Chor de to month-end tak ${rs(s.dailyIfDropped(hit))}/day milega, '
-        'warna ${rs(s.dailyLimit)}/day. Soch le 👀',
+        'Chor de to month-end tak ${formatRs(s.dailyIfDropped(hit))}/day milega, '
+        'warna ${formatRs(s.dailyLimit)}/day. Soch le 👀',
       );
     }
   } else if (s.categories.isEmpty) {
     parts.add(
-      'Abhi koi fixed kharcha add nahi kiya. Poora ${rs(s.allowance)} free '
-      'hai, yani ${rs(s.dailyLimit)}/day till month-end.',
+      'Abhi koi fixed kharcha add nahi kiya. Poora ${formatRs(s.allowance)} free '
+      'hai, yani ${formatRs(s.dailyLimit)}/day till month-end.',
     );
   } else {
     final top = s.categories.first;
-    parts.add('Fixed kharchay total ${rs(s.total)}, sab se bara ${top.name} (${rs(top.monthlyCost)}).');
+    parts.add('Fixed kharchay total ${formatRs(s.total)}, sab se bara ${top.name} (${formatRs(top.monthlyCost)}).');
     if (s.allowance == 0) {
       parts.add('Apna monthly allowance set kar de, phir daily limit bataunga.');
     } else if (s.overBy > 0) {
-      parts.add('Bhai tu allowance se ${rs(s.overBy)} upar hai 💀 Kuch cut karna paray ga, ${top.name} se shuru kar.');
+      parts.add('Bhai tu allowance se ${formatRs(s.overBy)} upar hai 💀 Kuch cut karna paray ga, ${top.name} se shuru kar.');
     } else {
-      parts.add('Bacha ${rs(s.free)}, yani ${rs(s.dailyLimit)}/day max till month-end. Lock in 🔒');
+      parts.add('Bacha ${formatRs(s.free)}, yani ${formatRs(s.dailyLimit)}/day max till month-end. Lock in 🔒');
     }
   }
 

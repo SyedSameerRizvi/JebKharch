@@ -12,18 +12,18 @@ import 'package:jebkharch/services/bot_service.dart';
 
 void main() {
   final now = DateTime(2026, 12, 18, 12);
-  const bykea = Category(id: 1, name: 'Bykea', monthlyCost: 1200);
-  const netflix = Category(id: 2, name: 'Netflix', monthlyCost: 1200);
-  const canteen = Category(id: 3, name: 'Canteen', monthlyCost: 500);
+  final bykea = Category(id: 1, name: 'Bykea', monthlyCost: 1200, createdAt: DateTime(2026));
+  final netflix = Category(id: 2, name: 'Netflix', monthlyCost: 1200, createdAt: DateTime(2026));
+  final canteen = Category(id: 3, name: 'Canteen', monthlyCost: 500, createdAt: DateTime(2026));
 
   BotSnapshot snap({
     int allowance = 25000,
-    List<Category> cats = const [bykea, netflix],
+    List<Category>? cats,
     List<Reminder> reminders = const [],
     DateTime? at,
   }) => buildSnapshot(
     allowance: allowance,
-    categories: cats,
+    categories: cats ?? [bykea, netflix],
     reminders: reminders,
     now: at ?? now,
   );
@@ -41,7 +41,7 @@ void main() {
     });
 
     test('categories sorted most expensive first', () {
-      final s = snap(cats: const [canteen, bykea]);
+      final s = snap(cats: [canteen, bykea]);
       expect(s.categories.map((c) => c.name), ['Bykea', 'Canteen']);
     });
 
@@ -87,11 +87,11 @@ void main() {
   });
 
   test('rs formats rupees', () {
-    expect(rs(0), 'Rs 0');
-    expect(rs(999), 'Rs 999');
-    expect(rs(1100), 'Rs 1,100');
-    expect(rs(1234567), 'Rs 1,234,567');
-    expect(rs(-1100), '-Rs 1,100');
+    expect(formatRs(0), 'Rs 0');
+    expect(formatRs(999), 'Rs 999');
+    expect(formatRs(1100), 'Rs 1,100');
+    expect(formatRs(1234567), 'Rs 1,234,567');
+    expect(formatRs(-1100), '-Rs 1,100');
   });
 
   group('fallbackReply', () {

@@ -68,13 +68,3 @@ BotSnapshot buildSnapshot({
   daysLeft: DateTime(now.year, now.month + 1, 0).day - now.day + 1,
 );
 
-/// `Rs 1,100` (AGENTS.md 12).
-String rs(int n) {
-  final digits = n.abs().toString();
-  final out = StringBuffer();
-  for (var i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
-    out.write(digits[i]);
-  }
-  return '${n < 0 ? '-' : ''}Rs $out';
-}

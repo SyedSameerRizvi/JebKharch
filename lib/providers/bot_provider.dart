@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../bot/snapshot.dart';
 import '../db/database.dart';
 import '../services/bot_service.dart';
+import 'categories_provider.dart';
 import 'reminders_provider.dart';
 
 final botServiceProvider = Provider<BotService>((ref) => BotService());
@@ -11,7 +12,7 @@ final botServiceProvider = Provider<BotService>((ref) => BotService());
 /// Called before every message, so an edit in Kharcha shows up in the very
 /// next reply: that is how the bot "learns" the user's costs.
 Future<BotSnapshot> loadSnapshot(AppDatabase db) async => buildSnapshot(
-  allowance: await db.allowance(),
+  allowance: await db.getAllowance(),
   categories: await db.categories(),
   reminders: await db.reminders(),
   now: DateTime.now(),
@@ -20,6 +21,8 @@ Future<BotSnapshot> loadSnapshot(AppDatabase db) async => buildSnapshot(
 /// For the greeting. Re-reads when the chat screen reopens.
 final snapshotProvider = FutureProvider.autoDispose<BotSnapshot>((ref) {
   ref.watch(remindersProvider);
+  ref.watch(categoriesProvider);
+  ref.watch(allowanceProvider);
   return loadSnapshot(ref.read(databaseProvider));
 });
 

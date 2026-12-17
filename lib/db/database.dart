@@ -4,8 +4,7 @@ import '../models/category.dart';
 import '../models/reminder.dart';
 
 /// One SQLite file on the phone. Creates the full schema from AGENTS.md 6 so
-/// the categories/settings owners don't need a migration. Queries for those
-/// tables belong to their owners; this file only has the reminders queries.
+/// no table needs a migration. Queries for reminders, categories, settings.
 class AppDatabase {
   AppDatabase();
 
@@ -60,15 +59,30 @@ class AppDatabase {
   Future<void> deleteReminder(int id) async =>
       (await db).delete('reminders', where: 'id = ?', whereArgs: [id]);
 
-  // Read-only queries the bot needs. Writes belong to the Categories /
-  // onboarding owners.
-
+  // Categories (7.1)
   Future<List<Category>> categories() async =>
-      (await (await db).query('categories', orderBy: 'monthly_cost DESC'))
+      (await (await db).query('categories', orderBy: 'created_at'))
           .map(Category.fromMap)
           .toList();
 
-  Future<String?> setting(String key) async {
+  /// Returns the category with its new id.
+  Future<Category> insertCategory(Category c) async {
+    final id = await (await db).insert('categories', c.toMap()..remove('id'));
+    return c.copyWith(id: id);
+  }
+
+  Future<void> updateCategory(Category c) async => (await db).update(
+    'categories',
+    c.toMap(),
+    where: 'id = ?',
+    whereArgs: [c.id],
+  );
+
+  Future<void> deleteCategory(int id) async =>
+      (await db).delete('categories', where: 'id = ?', whereArgs: [id]);
+
+  // Settings: keys allowance, nickname, onboarded (AGENTS.md 6)
+  Future<String?> getSetting(String key) async {
     final rows = await (await db).query(
       'settings',
       where: 'key = ?',
@@ -77,7 +91,23 @@ class AppDatabase {
     return rows.isEmpty ? null : rows.first['value'] as String;
   }
 
-  /// Monthly allowance in PKR; 0 if onboarding hasn't saved one yet.
-  Future<int> allowance() async =>
-      int.tryParse(await setting('allowance') ?? '') ?? 0;
+  Future<void> setSetting(String key, String value) async => (await db).insert(
+    'settings',
+    {'key': key, 'value': value},
+    conflictAlgorithm: ConflictAlgorithm.replace,
+  );
+
+  /// Monthly allowance in PKR; 0 when not set yet.
+  Future<int> getAllowance() async =>
+      int.tryParse(await getSetting('allowance') ?? '') ?? 0;
+
+  Future<void> setAllowance(int pkr) => setSetting('allowance', '$pkr');
+
+  Future<bool> isOnboarded() async => await getSetting('onboarded') == '1';
+
+  Future<void> setOnboarded() => setSetting('onboarded', '1');
+
+  Future<String?> getNickname() => getSetting('nickname');
+
+  Future<void> setNickname(String name) => setSetting('nickname', name);
 }
