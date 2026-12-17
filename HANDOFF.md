@@ -4,6 +4,40 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 
 ---
 
+## 17 Dec, night 1 — `feat/agent` (Claude): Advisor Bot
+
+**Scope change:** Claude builds the bot after all (overrides the note in the reminders entry below).
+
+### Done
+- **The bot learns the user's own data.** Before *every* message the app re-reads allowance, categories and reminders from SQLite (`loadSnapshot` in `providers/bot_provider.dart`). So if the user has Bykea Rs 1,200 + Netflix Rs 1,200, the very next reply quotes those exact numbers, and an edit in Kharcha shows up in the next reply. Nothing is retyped in chat.
+- `bot/snapshot.dart`: all money math in Dart (int PKR): total, free, over_budget_by, days_left, daily_limit, % of allowance, and per category `daily_limit_if_dropped` (answers "Spotify chor dun?" with a real number the model only quotes). `rs()` formats `Rs 1,100`.
+- `bot/fallback.dart`: offline/error/timeout replies built from the snapshot (category asked about, totals, daily limit, next deadline). Reminder requests → "add it in the Reminders tab".
+- `bot/greetings.dart`: scripted local greeting with the real numbers (first bubble in chat; Home can reuse it).
+- `services/bot_service.dart`: POST to the Worker with an 8 s timeout, last 10 messages; any failure → fallback. Never throws.
+- `screens/chat/chat_screen.dart`: plain chat, history in memory only. Reached via the 🤖 button on the Reminders app bar until the 4-tab shell lands.
+- `db/database.dart`: read-only `categories()`, `setting()`, `allowance()`. `models/category.dart`.
+- `worker/`: Cloudflare Worker `POST /chat`, shared `x-jeb-token` header, body ≤ 12 KB, last 10 messages ≤ 500 chars, logs status only. System prompt in `worker/src/prompt.js` (persona, snapshot-only numbers, no reminder writing, no investment advice).
+- Added `http` (allowed in AGENTS.md 5).
+
+### Decisions / defaults used
+- **LLM: Claude Haiku 5.5** (`MODEL` var in `wrangler.toml`), effort `low` for speed. AGENTS.md 5 still says TBD; confirm or swap.
+- Section 4 defaults used: proxy + scripted fallback, Roman Urdu + English slang.
+- No allowance set → bot asks for it, no daily limit shown.
+
+### Left
+- Categories CRUD + onboarding (allowance) don't exist yet, so on a phone the bot currently sees zero categories. It works and says "add your kharchay". The bot picks them up as soon as those screens write to the `categories` / `settings` tables.
+- Slang QA (30+ prompts) once the Worker is deployed.
+- `flutter pub get` needed (pubspec changed; lock not updated: Flutter isn't installed on Claude's machine, so `flutter analyze` / `flutter test` were **not run** here).
+
+### How to test
+1. `cd worker && npm install && npx wrangler secret put ANTHROPIC_API_KEY && npx wrangler secret put APP_TOKEN && npx wrangler deploy`.
+2. `flutter pub get && flutter analyze && flutter test`.
+3. `flutter run --dart-define=BOT_URL=https://<worker>.workers.dev --dart-define=BOT_TOKEN=<token>` → tap 🤖 → greeting → ask "Netflix rakhun?".
+4. Airplane mode → ask again → scripted reply with real numbers, no spinner.
+5. Without `--dart-define` the bot runs fully offline (fallback only).
+
+---
+
 ## 17 Dec, night 1 — `feat/reminders` (Claude)
 
 **Scope change:** Claude builds **Reminders**; the **bot is built by another teammate** (AGENTS.md section 2 still says Claude owns the bot service — update it if this split is final).

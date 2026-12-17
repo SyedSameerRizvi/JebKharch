@@ -1,0 +1,13 @@
+name = "jebkharch-bot"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# LLM is still "TBD" in AGENTS.md 5; Haiku 5.5 is the cheap + fast option it names.
+MODEL = "claude-haiku-5-5"
+
+# Secrets (never in git):
+#   npx wrangler secret put ANTHROPIC_API_KEY
+#   npx wrangler secret put APP_TOKEN
+# Local dev: put both in worker/.dev.vars (gitignored).

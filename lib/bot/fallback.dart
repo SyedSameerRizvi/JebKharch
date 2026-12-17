@@ -1,0 +1,62 @@
+import '../models/reminder.dart';
+import 'snapshot.dart';
+
+final _reminderAsk = RegExp(r'yaad|remind|alarm|notif');
+
+/// Offline / error / timeout reply (AGENTS.md 7.3). Scripted, local, and
+/// built only from snapshot numbers, so airplane mode still gives real advice.
+String fallbackReply(BotSnapshot s, String message) {
+  final m = message.toLowerCase();
+
+  // The bot never writes reminders (AGENTS.md 3.9).
+  if (_reminderAsk.hasMatch(m)) {
+    return 'Bhai main reminder set nahi kar sakta 🙏 Reminders tab mein add '
+        'kar le, wahan se notification time pe aa jayegi.';
+  }
+  if (s.allowance == 0 && s.categories.isEmpty) {
+    return 'Pehle apna monthly jeb kharch aur fixed kharchay add kar, phir '
+        'main proper hisaab bataunga 💸';
+  }
+
+  final parts = <String>[];
+  final hit = s.categories.where((c) {
+    final word = c.name.trim().toLowerCase().split(' ').first;
+    return word.isNotEmpty && m.contains(word); // '' would match everything
+  }).firstOrNull;
+
+  if (hit != null) {
+    final pct = s.pctOf(hit.monthlyCost);
+    parts.add(
+      '${hit.name} pe ${rs(hit.monthlyCost)}/month ja raha hai'
+      '${pct != null ? ', $pct% of your jeb kharch' : ''}.',
+    );
+    if (s.allowance > 0) {
+      parts.add(
+        'Chor de to month-end tak ${rs(s.dailyIfDropped(hit))}/day milega, '
+        'warna ${rs(s.dailyLimit)}/day. Soch le 👀',
+      );
+    }
+  } else if (s.categories.isEmpty) {
+    parts.add(
+      'Abhi koi fixed kharcha add nahi kiya. Poora ${rs(s.allowance)} free '
+      'hai, yani ${rs(s.dailyLimit)}/day till month-end.',
+    );
+  } else {
+    final top = s.categories.first;
+    parts.add('Fixed kharchay total ${rs(s.total)}, sab se bara ${top.name} (${rs(top.monthlyCost)}).');
+    if (s.allowance == 0) {
+      parts.add('Apna monthly allowance set kar de, phir daily limit bataunga.');
+    } else if (s.overBy > 0) {
+      parts.add('Bhai tu allowance se ${rs(s.overBy)} upar hai 💀 Kuch cut karna paray ga, ${top.name} se shuru kar.');
+    } else {
+      parts.add('Bacha ${rs(s.free)}, yani ${rs(s.dailyLimit)}/day max till month-end. Lock in 🔒');
+    }
+  }
+
+  if (s.upcoming.isNotEmpty) {
+    final next = s.upcoming.first;
+    final kind = Reminder.kindLabels[next['kind']] ?? next['kind'];
+    parts.add('Aur yaad rakh: next $kind due ${formatDue(DateTime.parse(next['due']!))}.');
+  }
+  return parts.join(' ');
+}

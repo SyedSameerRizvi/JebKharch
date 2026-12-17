@@ -1,5 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 
+import '../models/category.dart';
 import '../models/reminder.dart';
 
 /// One SQLite file on the phone. Creates the full schema from AGENTS.md 6 so
@@ -58,4 +59,25 @@ class AppDatabase {
 
   Future<void> deleteReminder(int id) async =>
       (await db).delete('reminders', where: 'id = ?', whereArgs: [id]);
+
+  // Read-only queries the bot needs. Writes belong to the Categories /
+  // onboarding owners.
+
+  Future<List<Category>> categories() async =>
+      (await (await db).query('categories', orderBy: 'monthly_cost DESC'))
+          .map(Category.fromMap)
+          .toList();
+
+  Future<String?> setting(String key) async {
+    final rows = await (await db).query(
+      'settings',
+      where: 'key = ?',
+      whereArgs: [key],
+    );
+    return rows.isEmpty ? null : rows.first['value'] as String;
+  }
+
+  /// Monthly allowance in PKR; 0 if onboarding hasn't saved one yet.
+  Future<int> allowance() async =>
+      int.tryParse(await setting('allowance') ?? '') ?? 0;
 }

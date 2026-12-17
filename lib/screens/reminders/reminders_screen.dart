@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/reminder.dart';
 import '../../providers/reminders_provider.dart';
+import '../chat/chat_screen.dart';
 import 'reminder_form_screen.dart';
 
 /// Reminders tab (AGENTS.md 7.2): upcoming first, overdue highlighted, done at
@@ -26,6 +27,16 @@ class RemindersScreen extends ConsumerWidget {
           },
           child: const Text('Reminders'),
         ),
+        // Temporary way into the bot until the 4-tab shell lands.
+        actions: [
+          IconButton(
+            tooltip: 'Ask the bot',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const ChatScreen()),
+            ),
+            icon: const Text('🤖', style: TextStyle(fontSize: 22)),
+          ),
+        ],
       ),
       body: reminders.when(
         loading: () => const Center(child: CircularProgressIndicator()),
