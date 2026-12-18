@@ -1,20 +1,36 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../models/category.dart';
+import '../models/chat_entry.dart';
 import '../models/reminder.dart';
 
-/// One SQLite file on the phone. Creates the full schema from AGENTS.md 6 so
-/// no table needs a migration. Queries for reminders, categories, settings.
+/// One SQLite file on the phone. Creates the full schema from AGENTS.md 6;
+/// v2 adds the bot chat history. Queries for reminders, categories,
+/// settings, messages.
 class AppDatabase {
   AppDatabase();
 
   Future<Database>? _db;
   Future<Database> get db => _db ??= _open();
 
+  /// Bot chat history (v2). Stays on the phone; only the last 10 are sent.
+  static const _messagesTable = '''
+    CREATE TABLE messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      role TEXT NOT NULL CHECK (role IN ('user','assistant')),
+      content TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    )''';
+  static const maxMessages = 500;
+
   Future<Database> _open() async => openDatabase(
     '${await getDatabasesPath()}/jebkharch.db',
-    version: 1,
+    version: 2,
+    onUpgrade: (db, oldVersion, _) async {
+      if (oldVersion < 2) await db.execute(_messagesTable);
+    },
     onCreate: (db, _) async {
+      await db.execute(_messagesTable);
       await db.execute(
         'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
       );
@@ -38,10 +54,10 @@ class AppDatabase {
     },
   );
 
-  Future<List<Reminder>> reminders() async =>
-      (await (await db).query('reminders', orderBy: 'due_at'))
-          .map(Reminder.fromMap)
-          .toList();
+  Future<List<Reminder>> reminders() async => (await (await db).query(
+    'reminders',
+    orderBy: 'due_at',
+  )).map(Reminder.fromMap).toList();
 
   /// Returns the reminder with its new id.
   Future<Reminder> insertReminder(Reminder r) async {
@@ -60,10 +76,10 @@ class AppDatabase {
       (await db).delete('reminders', where: 'id = ?', whereArgs: [id]);
 
   // Categories (7.1)
-  Future<List<Category>> categories() async =>
-      (await (await db).query('categories', orderBy: 'created_at'))
-          .map(Category.fromMap)
-          .toList();
+  Future<List<Category>> categories() async => (await (await db).query(
+    'categories',
+    orderBy: 'created_at',
+  )).map(Category.fromMap).toList();
 
   /// Returns the category with its new id.
   Future<Category> insertCategory(Category c) async {
@@ -110,4 +126,39 @@ class AppDatabase {
   Future<String?> getNickname() => getSetting('nickname');
 
   Future<void> setNickname(String name) => setSetting('nickname', name);
+
+  // Bot chat history, oldest first, capped at the newest [maxMessages].
+  Future<List<ChatEntry>> messages() async =>
+      (await (await db).query(
+            'messages',
+            orderBy: 'id DESC',
+            limit: maxMessages,
+          )).reversed
+          .map(
+            (m) => (
+              role: m['role'] as String,
+              content: m['content'] as String,
+              createdAt: DateTime.fromMillisecondsSinceEpoch(
+                m['created_at'] as int,
+              ),
+            ),
+          )
+          .toList();
+
+  /// Saves one chat turn and drops rows beyond the newest [maxMessages].
+  Future<void> insertMessage(String role, String content, DateTime now) async {
+    final d = await db;
+    await d.insert('messages', {
+      'role': role,
+      'content': content,
+      'created_at': now.millisecondsSinceEpoch,
+    });
+    await d.delete(
+      'messages',
+      where: 'id NOT IN (SELECT id FROM messages ORDER BY id DESC LIMIT ?)',
+      whereArgs: [maxMessages],
+    );
+  }
+
+  Future<void> clearMessages() async => (await db).delete('messages');
 }

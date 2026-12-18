@@ -38,6 +38,39 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
+  Future<void> _confirmClear() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        icon: Icon(
+          Icons.delete_outline_rounded,
+          color: Theme.of(context).colorScheme.error,
+        ),
+        title: const Text('Clear chat?'),
+        content: const Text(
+          'This permanently deletes the messages saved on this phone. Your Kharcha and reminders will stay.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(88, 48),
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && ok == true) await ref.read(chatProvider.notifier).clear();
+  }
+
   @override
   Widget build(BuildContext context) {
     final messages = ref.watch(chatProvider);
@@ -46,6 +79,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final local = ref.watch(botServiceProvider).url.isEmpty;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final pending = ref.watch(pendingActionProvider);
+    final extra = pending == null ? 0 : 1;
     final count = messages.length + (waiting ? 1 : 0);
 
     return Scaffold(
@@ -68,7 +103,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   children: [
                     Text('JebKharch Bot', style: theme.textTheme.titleLarge),
                     Text(
-                      local ? 'Offline mode' : 'AI with offline fallback',
+                      local ? 'Offline mode' : 'AI · Up to 10 recent messages',
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: colors.primary,
                       ),
@@ -79,6 +114,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ),
           ],
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Clear chat',
+            onPressed: messages.isEmpty || waiting ? null : _confirmClear,
+            style: IconButton.styleFrom(
+              minimumSize: const Size.square(48),
+              foregroundColor: colors.onSurfaceVariant,
+            ),
+            icon: const Icon(Icons.delete_outline_rounded),
+          ),
+        ],
       ),
       body: SafeArea(
         top: false,
@@ -91,9 +137,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                itemCount: count + 1,
+                itemCount: count + 1 + extra,
                 itemBuilder: (context, index) {
-                  final i = count - index - 1;
+                  // Reversed list: index 0 is the newest end.
+                  if (pending != null && index == 0) {
+                    final chat = ref.read(chatProvider.notifier);
+                    return _ConfirmCard(
+                      summary: pending.summary,
+                      onConfirm: waiting ? null : chat.confirm,
+                      onCancel: waiting ? null : chat.cancel,
+                    );
+                  }
+                  final i = count - (index - extra) - 1;
                   if (i < 0) {
                     return snapshot.when(
                       loading: () => const LinearProgressIndicator(
@@ -120,10 +175,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     return const _Bubble(text: 'Thinking…', busy: true);
                   }
                   final message = messages[i];
-                  return _Bubble(
+                  final startsDay =
+                      i == 0 ||
+                      !DateUtils.isSameDay(
+                        messages[i - 1].createdAt,
+                        message.createdAt,
+                      );
+                  return Column(
                     key: ValueKey(i),
-                    text: message.content,
-                    mine: message.role == 'user',
+                    children: [
+                      if (startsDay) _DayDivider(date: message.createdAt),
+                      _Bubble(
+                        text: message.content,
+                        mine: message.role == 'user',
+                      ),
+                    ],
                   );
                 },
               ),
@@ -177,13 +243,61 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 }
 
+class _DayDivider extends StatelessWidget {
+  const _DayDivider({required this.date});
+  final DateTime date;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final label = DateUtils.isSameDay(date, now)
+        ? 'Aaj'
+        : DateUtils.isSameDay(date, yesterday)
+        ? 'Kal'
+        : '${date.day} ${months[date.month - 1]}${date.year == now.year ? "" : " ${date.year}"}';
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Row(
+        children: [
+          const Expanded(child: Divider()),
+          Flexible(
+            flex: 3,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+          const Expanded(child: Divider()),
+        ],
+      ),
+    );
+  }
+}
+
 class _Bubble extends StatelessWidget {
-  const _Bubble({
-    super.key,
-    required this.text,
-    this.mine = false,
-    this.busy = false,
-  });
+  const _Bubble({required this.text, this.mine = false, this.busy = false});
   final String text;
   final bool mine;
   final bool busy;
@@ -238,6 +352,69 @@ class _Bubble extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Proposal from an add-expense request: nothing is saved until Confirm.
+class _ConfirmCard extends StatelessWidget {
+  const _ConfirmCard({
+    required this.summary,
+    required this.onConfirm,
+    required this.onCancel,
+  });
+  final String summary;
+  final VoidCallback? onConfirm;
+  final VoidCallback? onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const size = Size(104, 48);
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Monthly kharcha',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              summary,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: size,
+                    foregroundColor: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  onPressed: onCancel,
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: size),
+                  onPressed: onConfirm,
+                  child: const Text('Confirm'),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -303,7 +480,7 @@ class _Intro extends StatelessWidget {
               ),
             ),
           Text(
-            local ? 'This chat stays on your phone.' : 'The AI receives your recent messages, budget and deadline types and times. Keep personal details out of chat.',
+            local ? 'This chat stays on your phone.' : 'Chat is saved on this phone. The AI gets up to 10 recent messages, your budget, and deadline types and times. Reminder titles stay private.',
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: colors.onSurfaceVariant),
           ),

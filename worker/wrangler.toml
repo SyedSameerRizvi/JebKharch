@@ -7,6 +7,13 @@ compatibility_date = "2026-12-01"
 # team key; reasoning is hidden in index.js.
 MODEL = "openai/gpt-oss-120b"
 
+# Per-IP limit on /chat (CF-Connecting-IP): 20 requests per 60 s, then 429.
+# namespace_id is any account-unique positive integer, as a string.
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 20, period = 60 }
+
 # Secrets (never in git):
 #   npx wrangler secret put GROQ_API_KEY
 #   npx wrangler secret put APP_TOKEN

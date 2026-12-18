@@ -27,6 +27,7 @@ If a decision changes, update it **here** in the same PR.
 
 1. **Three modules:** Advisor Bot, Reminders, Categories.
 2. **Nothing is automated.** The app never creates reminders, categories or expenses by itself. No reading SMS, email, or other apps. Everything is typed in by the user.
+   - **Exception, decided 18 Dec: add an expense from chat.** The user can type "Bykea mein 500 mazeed add kar" or "naya kharcha 2000 Turf ka" in the Bot tab. The **app parses this locally in Dart** (`lib/bot/actions.dart`, no LLM), shows a proposal with **Confirm / Cancel**, and writes to SQLite **only after the user taps Confirm**. The LLM never writes anything and must never claim it added or saved something; the Worker guard rejects such replies. Reminders stay read-only from chat (item 9).
 3. **Privacy is priority #1.** All data stays on the phone (SQLite). No login, no account, no analytics, no crash reporting that sends data.
 4. **Categories = monthly costs.** A category is `name + monthly cost in PKR` (e.g. Netflix Rs 1,100, Bykea Rs 4,000 estimated). No per-transaction logging in v1.
 5. **The bot reads categories from the database**, so the user never re-types their expenses in chat.
@@ -91,6 +92,13 @@ CREATE TABLE reminders (
   remind_before_min INTEGER NOT NULL DEFAULT 1440,          -- 1440 | 180 | 60 | 0
   done INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE messages (                                     -- bot chat, on-device only (db v2)
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  role TEXT NOT NULL CHECK (role IN ('user','assistant')),
+  content TEXT NOT NULL,
+  created_at INTEGER NOT NULL                               -- epoch ms
+);
 ```
 
 Money is always **integer rupees**. Never use `double` for money.
@@ -132,7 +140,7 @@ Money is always **integer rupees**. Never use `double` for money.
 
 - The proxy adds the system prompt (persona + rules: Gen Z Roman Urdu/English, short replies, concrete rupee numbers, no investment advice, no judging) and returns `{ "reply": "..." }`.
 - **Offline / error / timeout (8 s):** reply from `lib/bot/fallback.dart` (canned slang tips computed from the snapshot). The demo must never show a stack trace or spinner forever.
-- Chat history is kept in memory only, not saved.
+- **Chat history is saved on the phone** (SQLite `messages` table, newest 500 kept) so the user can scroll back through past questions and advice after a restart (decided 18 Dec). It never leaves the phone except the last 10 messages sent with each bot request. A "Clear chat" button deletes it.
 - **Real advice, not just roasts.** Computed in Dart, never by the model (section 3, item 12). The snapshot also carries `free = allowance - total` and `daily_limit = free / days left in the month` (integer PKR, floor). The bot uses it: "survive till month-end: Rs 650/day max".
 - **Deadlines in advice:** the bot mentions upcoming deadlines only when one is within 48 hours or the question is about time (see section 3, item 9). The offline fallback also quotes the next deadline, so airplane-mode demo step 6 keeps the money + deadline link.
 - **Slang QA:** by Friday night, run 30+ test prompts through the proxy. Reject replies that use Hindi-only words ("dhanyavaad", "aavashyak", "kripya"; Urdu/Karachi words like "shukriya", "zaroorat" are what we want), are rude about the user, give investment advice, or claim to have set a reminder. Fix the system prompt until they pass.
