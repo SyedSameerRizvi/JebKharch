@@ -142,6 +142,7 @@ Money is always **integer rupees**. Never use `double` for money.
 ### 7.4 Account and backup (optional)
 - Sign up, log in, log out, verify email, reset password, back up now, restore, delete account. Nothing else in the app needs a login.
 - The phone derives two values from the password (Argon2id): one is the Supabase login password, the other is the encryption key. The real password never leaves the phone.
+- New passwords need 10+ characters with a capital, a small letter, a number and a special character, and must not be guessable (`lib/models/password.dart`). Logging in does not apply these rules, so older accounts still work.
 - Verification and reset use a code typed into the app, not a link.
 - **Resetting a password does not unlock the old backup.** Say so on the screen. Data on the phone is unaffected, so the user just backs up again.
 - Restore replaces the phone's data after a warning, then reschedules notifications. No merging, no automatic sync.

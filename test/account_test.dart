@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jebkharch/db/database.dart';
 import 'package:jebkharch/models/category.dart';
+import 'package:jebkharch/models/password.dart';
 import 'package:jebkharch/models/reminder.dart';
 import 'package:jebkharch/providers/account_provider.dart';
 import 'package:jebkharch/providers/reminders_provider.dart';
@@ -190,6 +191,20 @@ void main() {
     });
   });
 
+  test('new passwords must be strong and not guessable', () {
+    String? check(String p) => validateNewPassword(p, email: 'sameer9@x.com');
+    for (final weak in [
+      '', 'Ab1!', 'chai#garam7cup', 'CHAI#GARAM7CUP', 'Chai#GaramCup',
+      'ChaiGaram7Cup', 'Chai Garam7Cup', // a space is not a special character
+      'Password@123', 'P@ssw0rd#92x', 'Qwerty!9876', 'Chai#1234garam',
+      'Pakistan#7786', 'Sameer9!chaiX', 'Aaaaaaaa1!',
+    ]) {
+      expect(check(weak), isNotNull, reason: weak);
+    }
+    expect(check('Chai#Garam7Cup'), isNull);
+    expect(check('Billi&Chhat_82'), isNull);
+  });
+
   test('sign-up backs up, and a new phone restores everything', () async {
     await addData();
     await signUp();
@@ -333,7 +348,11 @@ void main() {
     await t.tap(find.byType(FilledButton));
     await t.pumpAndSettle();
     expect(find.text('Sahi email likho'), findsOneWidget);
-    expect(find.text('Kam az kam 10 characters'), findsOneWidget);
+    expect(find.text('Missing: 10+ characters'), findsOneWidget);
+    await t.enterText(find.byKey(const ValueKey('password')), 'chai7');
+    await t.pump();
+    expect(find.text('✅ A number (0-9)'), findsOneWidget);
+    expect(find.text('⬜ A capital letter (A-Z)'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 }

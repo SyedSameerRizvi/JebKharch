@@ -2,21 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
+import '../../models/password.dart';
 import '../../providers/account_provider.dart';
 
 enum _Step { signUp, logIn, verify, forgot, reset }
-
-/// The password also locks the backup, so it must resist guessing.
-const minPassword = 10;
 
 String? validateEmail(String? v) =>
     RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(v?.trim() ?? '')
     ? null
     : 'Sahi email likho';
-
-String? validateNewPassword(String? v) => (v ?? '').length < minPassword
-    ? 'Kam az kam $minPassword characters'
-    : null;
 
 String? validateCode(String? v) =>
     RegExp(r'^\d{6,10}$').hasMatch(v?.trim() ?? '')
@@ -219,8 +213,9 @@ class _AuthFormState extends ConsumerState<AuthForm> {
                   ),
                   validator: _step == _Step.logIn
                       ? (v) => (v ?? '').isEmpty ? 'Password likho' : null
-                      : validateNewPassword,
+                      : (v) => validateNewPassword(v, email: _email.text),
                 ),
+                if (_step != _Step.logIn) _PasswordChecklist(_password),
                 const SizedBox(height: 16),
               ],
               FilledButton(
@@ -240,4 +235,29 @@ class _AuthFormState extends ConsumerState<AuthForm> {
       ),
     );
   }
+}
+
+/// Ticks off each rule as the user types.
+class _PasswordChecklist extends StatelessWidget {
+  const _PasswordChecklist(this.password);
+  final TextEditingController password;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: ValueListenableBuilder(
+      valueListenable: password,
+      builder: (context, value, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final rule in passwordRules)
+            Text(
+              '${rule.ok(value.text) ? '✅' : '⬜'} ${rule.label}',
+              semanticsLabel:
+                  '${rule.label}: ${rule.ok(value.text) ? 'done' : 'missing'}',
+            ),
+        ],
+      ),
+    ),
+  );
 }
