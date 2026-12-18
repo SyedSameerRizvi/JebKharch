@@ -1,0 +1,202 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
+
+import '../db/database.dart';
+import '../models/reminder.dart';
+import '../services/cloud.dart';
+import '../services/notifications.dart';
+import '../services/vault.dart';
+import 'categories_provider.dart';
+import 'reminders_provider.dart';
+
+/// Set in main(). Null = no Supabase config, so account UI stays hidden.
+final cloudProvider = Provider<Cloud?>((ref) => null);
+
+/// The cloud holds a backup this phone has not seen; replacing it needs a yes.
+class UnseenBackup implements Exception {
+  UnseenBackup(this.time);
+  final DateTime time;
+}
+
+class NoBackup implements Exception {}
+
+/// Email of the logged-in user, or null.
+final accountProvider = AsyncNotifierProvider<AccountNotifier, String?>(
+  AccountNotifier.new,
+);
+
+/// Time of the cloud backup, null when there is none.
+final backupTimeProvider = FutureProvider.autoDispose<DateTime?>((ref) async {
+  if (await ref.watch(accountProvider.future) == null) return null;
+  return ref.read(cloudProvider)!.backupTime();
+}, retry: (_, _) => null);
+
+/// Whether the user dismissed the "save all this" card on Home.
+final backupCardHiddenProvider = FutureProvider<bool>(
+  (ref) async =>
+      await ref.read(databaseProvider).getSetting('backup_card_hidden') == '1',
+);
+
+class AccountNotifier extends AsyncNotifier<String?> {
+  AppDatabase get _db => ref.read(databaseProvider);
+  Cloud get _cloud => ref.read(cloudProvider)!;
+
+  // A code works once. If the step after it fails, a retry must skip it.
+  String? _verified;
+
+  @override
+  Future<String?> build() async {
+    final email = ref.watch(cloudProvider)?.email;
+    // Without the key we cannot read or write the backup: log in again.
+    if (email == null || await _db.getSetting('backup_key') == null) {
+      return null;
+    }
+    return email;
+  }
+
+  Future<void> signUp(String email, String password) async {
+    final keys = await deriveKeys(email, password);
+    await _cloud.signUp(normalizeEmail(email), keys.login);
+  }
+
+  /// Finishes sign-up ([reset] false) or a password reset ([reset] true).
+  Future<void> confirmCode(
+    String email,
+    String password,
+    String code, {
+    required bool reset,
+  }) async {
+    final mail = normalizeEmail(email);
+    final keys = await deriveKeys(mail, password);
+    final step = '$mail:$reset:${code.trim()}';
+    if (_verified != step) {
+      await _cloud.verifyCode(mail, code.trim(), reset: reset);
+      _verified = step;
+    }
+    // Also on sign-up: Supabase keeps the first password if someone signs up
+    // twice before verifying, and login must match the backup key.
+    await _cloud.setSecret(keys.login);
+    if (reset) await _quietly(_cloud.logOutOtherPhones);
+    _verified = null;
+    await _enter(keys);
+    if (!reset && await _db.isOnboarded()) await _quietly(backUp);
+  }
+
+  Future<void> logIn(String email, String password) async {
+    final keys = await deriveKeys(email, password);
+    await _cloud.logIn(normalizeEmail(email), keys.login);
+    await _enter(keys);
+  }
+
+  Future<void> resendSignUpCode(String email) =>
+      _cloud.resendSignUpCode(normalizeEmail(email));
+
+  Future<void> sendResetCode(String email) =>
+      _cloud.sendResetCode(normalizeEmail(email));
+
+  /// Throws [UnseenBackup] if it would replace a backup made elsewhere.
+  Future<void> backUp({bool replace = false}) async {
+    final existing = await _cloud.backupTime();
+    if (!replace &&
+        existing != null &&
+        existing.toIso8601String() != await _db.getSetting('backup_seen')) {
+      throw UnseenBackup(existing);
+    }
+    final key = (await _db.getSetting('backup_key'))!;
+    final time = await _cloud.upload(
+      await sealBackup(await _db.exportData(), key),
+    );
+    await _seen(time);
+  }
+
+  /// Replaces everything on this phone with the cloud backup.
+  Future<void> restore() async {
+    final backup = await _cloud.download();
+    if (backup == null) throw NoBackup();
+    final key = (await _db.getSetting('backup_key'))!;
+    final data = await openBackup(backup.payload, key);
+    final old = await _db.reminders();
+    await _db.importData(data);
+    await _seen(backup.time);
+    for (final r in old) {
+      await _quietly(() => cancelNotification(r.id!));
+    }
+    for (final r in await _db.reminders()) {
+      await _quietly(() => syncNotification(r));
+    }
+    ref.invalidate(categoriesProvider);
+    ref.invalidate(allowanceProvider);
+    ref.invalidate(remindersProvider);
+    ref.invalidate(nicknameProvider);
+    ref.invalidate(onboardedProvider);
+  }
+
+  /// Keeps the data on the phone.
+  Future<void> logOut() async {
+    await _quietly(_cloud.logOut);
+    await _leave();
+  }
+
+  /// Deletes the login and the backup. Keeps the data on the phone.
+  Future<void> deleteAccount() async {
+    await _cloud.deleteAccount();
+    await logOut();
+  }
+
+  @visibleForTesting
+  Future<void> syncNotification(Reminder r) =>
+      NotificationService.instance.sync(r);
+
+  @visibleForTesting
+  Future<void> cancelNotification(int id) =>
+      NotificationService.instance.cancel(id);
+
+  Future<void> _enter(AccountKeys keys) async {
+    await _db.deleteSetting('backup_seen');
+    await _db.setSetting('backup_key', keys.backup);
+    ref.invalidateSelf();
+    await future;
+  }
+
+  Future<void> _leave() async {
+    await _db.deleteSetting('backup_key');
+    await _db.deleteSetting('backup_seen');
+    ref.invalidateSelf();
+    await future;
+  }
+
+  Future<void> _seen(DateTime time) async {
+    await _db.setSetting('backup_seen', time.toIso8601String());
+    ref.invalidate(backupTimeProvider);
+  }
+
+  /// For steps whose failure must not undo the work already done.
+  Future<void> _quietly(Future<void> Function() job) async {
+    try {
+      await job();
+    } catch (e) {
+      debugPrint('Account step failed: ${e.runtimeType}');
+    }
+  }
+}
+
+/// Short, safe message for any failure above.
+String accountError(Object e) => switch (e) {
+  AccountExists() => 'Is email ka account pehle se hai. Log in karo.',
+  NoBackup() => 'Abhi koi backup nahi hai.',
+  WrongBackupKey() =>
+    'This backup was locked with an older password, so it can\'t be opened. '
+        'Back up again to replace it.',
+  AuthException(code: 'invalid_credentials') => 'Email ya password ghalat hai.',
+  AuthException(code: 'otp_expired') => 'Code ghalat ya expire ho gaya.',
+  AuthException(
+    code: 'over_email_send_rate_limit' || 'over_request_rate_limit',
+  ) =>
+    'Too many tries. Thori der baad try karo.',
+  AuthException(code: 'email_address_invalid' || 'validation_failed') =>
+    'Yeh email sahi nahi lag rahi.',
+  AuthException(code: 'email_address_not_authorized') =>
+    'Email sending is not set up yet.',
+  _ => 'Kaam nahi hua. Internet check karke try again.',
+};

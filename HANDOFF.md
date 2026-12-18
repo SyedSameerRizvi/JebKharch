@@ -4,6 +4,38 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 
 ---
 
+## 19 Dec — `feat/accounts`: optional login and encrypted backup (Claude)
+
+**Branch:** `feat/accounts`, on top of `docs/plan-v2`. **Not run against a real Supabase project yet** (none exists), so don't merge before the steps under "Left" pass.
+
+### Done
+- Sign up, email code verification, log in, forgot password, back up, restore, log out, delete account. Entry points: account icon and "Wanna save all this?" card on Home, "Log in" link in onboarding. All hidden when the build has no Supabase config.
+- `services/vault.dart`: Argon2id turns the password into a login value and a separate backup key; AES-GCM locks the backup. **Never change its parameters**: it would lock every user out (a test pins them).
+- `services/cloud.dart`: the only file that talks to Supabase. `providers/account_provider.dart`: the flow.
+- `supabase/migrations/`: `backups` table, row-level security, `delete_account()`.
+- Android auto-backup is off, so data leaves the phone only through our backup.
+- New packages: `supabase_flutter`, `cryptography`; dev only: `sqflite_common_ffi` (runs the real database code in tests).
+- `flutter analyze` clean, `flutter test` 64/64, debug APK builds.
+
+### Known limits
+- A reset password cannot open the old backup. The screens say so.
+- The backup key is stored in the app's private SQLite file, next to the unencrypted data it protects.
+
+### Left
+1. Create the Supabase project and run the migration.
+2. Authentication > Emails: custom SMTP. Without it, Supabase emails **only its own team members**.
+3. Email templates "Confirm signup" and "Reset password": show `{{ .Token }}` instead of the link. Keep "Confirm email" on.
+4. Build with `--dart-define=SUPABASE_URL=...` and `--dart-define=SUPABASE_KEY=...` (publishable key, never the secret key).
+5. Check that one user cannot read another's row, then test on a phone.
+
+### For the bot teammate
+When you add chat tables, add them to `exportData()` and `importData()` in `lib/db/database.dart`. Treat the key as optional on import, so older backups still restore.
+
+### How to test on a phone
+Sign up > enter the emailed code > Home card disappears and Account shows "Last backup". Clear app data > onboarding > "Log in" > Restore: kharcha and reminders return and a pending reminder still fires. Then try forgot password, and delete account.
+
+---
+
 ## 19 Dec — New scope: optional accounts, encrypted backup, chat history (Claude)
 
 **Branch:** `docs/plan-v2`. Docs only. `AGENTS.md` is updated; it wins over older entries below.

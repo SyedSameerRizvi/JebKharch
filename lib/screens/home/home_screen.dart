@@ -5,8 +5,10 @@ import '../../bot/greetings.dart';
 import '../../providers/bot_provider.dart';
 import '../../models/category.dart';
 import '../../models/reminder.dart';
+import '../../providers/account_provider.dart';
 import '../../providers/categories_provider.dart';
 import '../../providers/reminders_provider.dart';
+import '../account/account_screen.dart';
 import '../shell.dart';
 
 /// Home tab (AGENTS.md 12): greeting, total vs allowance, next 3 reminders,
@@ -42,6 +44,14 @@ class HomeScreen extends ConsumerWidget {
           },
           child: const Text('JebKharch'),
         ),
+        actions: [
+          if (ref.watch(cloudProvider) != null)
+            IconButton(
+              tooltip: 'Account',
+              icon: const Icon(Icons.account_circle_outlined),
+              onPressed: () => openAccount(context),
+            ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -128,6 +138,7 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
           ),
+          const BackupCard(),
           const SizedBox(height: 8),
           FilledButton.icon(
             onPressed: () => ref.read(tabProvider.notifier).select(botTab),

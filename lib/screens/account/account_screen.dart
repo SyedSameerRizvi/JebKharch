@@ -1,0 +1,234 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../models/reminder.dart' show formatDue;
+import '../../providers/account_provider.dart';
+import '../../providers/reminders_provider.dart' show databaseProvider;
+import 'auth_form.dart';
+
+void openAccount(BuildContext context, {bool logIn = false}) => Navigator.of(
+  context,
+).push(MaterialPageRoute<void>(builder: (_) => AccountScreen(logIn: logIn)));
+
+/// Optional account (AGENTS.md 7.4): login forms, or backup controls once in.
+class AccountScreen extends ConsumerWidget {
+  const AccountScreen({super.key, this.logIn = false});
+
+  /// Start on "Log in" instead of "Sign up".
+  final bool logIn;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+    appBar: AppBar(title: const Text('Account')),
+    body: SafeArea(
+      child: ref
+          .watch(accountProvider)
+          .when(
+            skipLoadingOnReload: true,
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (e, _) => Center(child: Text(accountError(e))),
+            data: (email) =>
+                email == null ? AuthForm(logIn: logIn) : _Backup(email: email),
+          ),
+    ),
+  );
+}
+
+class _Backup extends ConsumerStatefulWidget {
+  const _Backup({required this.email});
+  final String email;
+
+  @override
+  ConsumerState<_Backup> createState() => _BackupState();
+}
+
+class _BackupState extends ConsumerState<_Backup> {
+  bool _busy = false;
+
+  AccountNotifier get _account => ref.read(accountProvider.notifier);
+
+  Future<void> _run(Future<void> Function() job, String done) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    String message;
+    try {
+      await job();
+      message = done;
+    } on UnseenBackup {
+      rethrow;
+    } catch (e) {
+      message = accountError(e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<bool> _confirm(String title, String body, String action) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          scrollable: true,
+          title: Text(title),
+          content: Text(body),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(action),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+
+  Future<void> _backUp() async {
+    const done = 'Backup ho gaya ✅';
+    try {
+      await _run(_account.backUp, done);
+    } on UnseenBackup catch (e) {
+      if (!mounted) return;
+      final yes = await _confirm(
+        'Replace the saved backup?',
+        'Your account already has a backup from '
+            '${formatDue(e.time.toLocal())}. Backing up now replaces it with '
+            'what is on this phone.',
+        'Replace',
+      );
+      if (yes) await _run(() => _account.backUp(replace: true), done);
+    }
+  }
+
+  Future<void> _restore() async {
+    final yes = await _confirm(
+      'Restore backup?',
+      'This replaces the allowance, kharcha and reminders on this phone with '
+          'your backup.',
+      'Restore',
+    );
+    if (yes) await _run(_account.restore, 'Sab wapas aa gaya ✅');
+  }
+
+  Future<void> _logOut() async {
+    final yes = await _confirm(
+      'Log out?',
+      'Your data stays on this phone. Changes since your last backup are not '
+          'in the cloud.',
+      'Log out',
+    );
+    if (yes) await _run(_account.logOut, 'Logged out');
+  }
+
+  Future<void> _delete() async {
+    final yes = await _confirm(
+      'Delete account?',
+      'This permanently deletes your login and your cloud backup. Data on this '
+          'phone stays.',
+      'Delete',
+    );
+    if (yes) await _run(_account.deleteAccount, 'Account deleted');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final backup = ref.watch(backupTimeProvider);
+    final time = backup.value;
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        Text(widget.email, style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Text(
+          backup.when(
+            loading: () => 'Checking backup…',
+            error: (_, _) => 'Backup check nahi hua. Internet check karo.',
+            data: (t) => t == null
+                ? 'Not backed up yet'
+                : 'Last backup: ${formatDue(t.toLocal())}',
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Text('Locked with your password. Even we can\'t read it. 🔒'),
+        const SizedBox(height: 24),
+        FilledButton(
+          onPressed: _busy ? null : _backUp,
+          child: Text(_busy ? 'Ek second…' : 'Back up now'),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton(
+          onPressed: _busy || time == null ? null : _restore,
+          child: const Text('Restore backup'),
+        ),
+        const SizedBox(height: 24),
+        TextButton(
+          onPressed: _busy ? null : _logOut,
+          child: const Text('Log out'),
+        ),
+        TextButton(
+          onPressed: _busy ? null : _delete,
+          style: TextButton.styleFrom(
+            foregroundColor: Theme.of(context).colorScheme.error,
+          ),
+          child: const Text('Delete account'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Home invite to sign up. Gone once logged in or dismissed.
+class BackupCard extends ConsumerWidget {
+  const BackupCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(cloudProvider) == null) return const SizedBox.shrink();
+    final account = ref.watch(accountProvider);
+    final hidden = ref.watch(backupCardHiddenProvider).value ?? true;
+    if (hidden || !account.hasValue || account.value != null) {
+      return const SizedBox.shrink();
+    }
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Wanna save all this?',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Sign up and back up your data. It\'s locked with your password, '
+              'so even we can\'t read it.',
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                FilledButton(
+                  onPressed: () => openAccount(context),
+                  child: const Text('Sign up'),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    await ref
+                        .read(databaseProvider)
+                        .setSetting('backup_card_hidden', '1');
+                    ref.invalidate(backupCardHiddenProvider);
+                  },
+                  child: const Text('Not now'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,318 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jebkharch/db/database.dart';
+import 'package:jebkharch/models/category.dart';
+import 'package:jebkharch/models/reminder.dart';
+import 'package:jebkharch/providers/account_provider.dart';
+import 'package:jebkharch/providers/reminders_provider.dart';
+import 'package:jebkharch/screens/account/account_screen.dart';
+import 'package:jebkharch/services/cloud.dart';
+import 'package:jebkharch/services/vault.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
+
+/// In-memory Supabase that behaves like the real one where it matters.
+class FakeCloud implements Cloud {
+  final secrets = <String, String>{};
+  final verified = <String>{};
+  String? payload;
+  DateTime? time;
+  bool failSetSecret = false;
+  int codesUsed = 0;
+
+  @override
+  String? email;
+
+  @override
+  Future<void> signUp(String email, String secret) async {
+    if (verified.contains(email)) throw AccountExists();
+    secrets.putIfAbsent(email, () => secret); // the first password wins
+  }
+
+  @override
+  Future<void> verifyCode(
+    String mail,
+    String code, {
+    required bool reset,
+  }) async {
+    if (code != '123456' || codesUsed > 0) {
+      throw const AuthException('bad', code: 'otp_expired');
+    }
+    codesUsed++;
+    verified.add(mail);
+    email = mail;
+  }
+
+  @override
+  Future<void> setSecret(String secret) async {
+    if (failSetSecret) throw Exception('offline');
+    secrets[email!] = secret;
+  }
+
+  @override
+  Future<void> logIn(String mail, String secret) async {
+    if (secrets[mail] != secret) {
+      throw const AuthException('no', code: 'invalid_credentials');
+    }
+    if (!verified.contains(mail)) {
+      throw const AuthException('no', code: 'email_not_confirmed');
+    }
+    email = mail;
+  }
+
+  @override
+  Future<DateTime> upload(String p) async {
+    payload = p;
+    return time = (time ?? DateTime.utc(2026, 12, 19)).add(
+      const Duration(minutes: 1),
+    );
+  }
+
+  @override
+  Future<DateTime?> backupTime() async => time;
+  @override
+  Future<({String payload, DateTime time})?> download() async =>
+      payload == null ? null : (payload: payload!, time: time!);
+  @override
+  Future<void> logOut() async => email = null;
+  @override
+  Future<void> logOutOtherPhones() async {}
+  @override
+  Future<void> resendSignUpCode(String email) async {}
+  @override
+  Future<void> sendResetCode(String email) async => codesUsed = 0;
+  @override
+  Future<void> deleteAccount() async {
+    secrets.remove(email);
+    verified.remove(email);
+    payload = time = null;
+  }
+}
+
+final synced = <int>[], cancelled = <int>[];
+
+class _Account extends AccountNotifier {
+  @override
+  Future<void> syncNotification(Reminder r) async => synced.add(r.id!);
+  @override
+  Future<void> cancelNotification(int id) async => cancelled.add(id);
+}
+
+const mail = 'ali@example.com';
+const pass = 'correct horse';
+
+void main() {
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
+
+  late FakeCloud cloud;
+  late AppDatabase db;
+  late ProviderContainer phone;
+
+  Future<void> newPhone() async {
+    await (await db.db).close();
+    await deleteDatabase('${await getDatabasesPath()}/jebkharch.db');
+    db = AppDatabase();
+    phone = ProviderContainer(
+      overrides: [
+        cloudProvider.overrideWithValue(cloud),
+        databaseProvider.overrideWithValue(db),
+        accountProvider.overrideWith(_Account.new),
+      ],
+    );
+    addTearDown(phone.dispose);
+  }
+
+  AccountNotifier account() => phone.read(accountProvider.notifier);
+
+  Future<void> addData() async {
+    await db.setAllowance(25000);
+    await db.setOnboarded();
+    await db.insertCategory(
+      Category(name: 'Netflix', monthlyCost: 1100, createdAt: DateTime(2026)),
+    );
+    await db.insertReminder(
+      Reminder(
+        title: 'Ammi hospital bill',
+        dueAt: DateTime(2030),
+        remindBeforeMin: -1,
+      ),
+    );
+  }
+
+  Future<void> signUp() async {
+    await account().signUp(' Ali@Example.com ', pass);
+    await account().confirmCode(mail, pass, '123456', reset: false);
+  }
+
+  setUp(() async {
+    cloud = FakeCloud();
+    db = AppDatabase();
+    synced.clear();
+    cancelled.clear();
+    await newPhone();
+  });
+  tearDown(() async => (await db.db).close());
+
+  group('keys', () {
+    test(
+      'same input gives the same keys; email case does not matter',
+      () async {
+        final a = await deriveKeys(mail, pass);
+        expect(await deriveKeys(' ALI@example.com', pass), a);
+        expect(a.login, isNot(a.backup));
+        expect(a.login, isNot(contains(pass)));
+        expect((await deriveKeys(mail, 'other')).backup, isNot(a.backup));
+        expect((await deriveKeys('b@x.com', pass)).backup, isNot(a.backup));
+        // Pinned: a change here locks every existing user out.
+        expect(a, (
+          login: 'JfZ6pSBjmIXIo1c2K5JsYwO6E/eh80wzb7SnSp0qSFA=',
+          backup: 'DrCtzLlBsDB9lM4a8VPcKCeS3y7m127E5+maNoV6JRM=',
+        ));
+      },
+    );
+
+    test('a wrong key or a changed byte is refused', () async {
+      final k = await deriveKeys(mail, pass);
+      final sealed = await sealBackup({'v': 1}, k.backup);
+      expect(await openBackup(sealed, k.backup), {'v': 1});
+      expect(() => openBackup(sealed, k.login), throwsA(isA<WrongBackupKey>()));
+      final bytes = base64Decode(sealed)..[14] ^= 1;
+      expect(
+        () => openBackup(base64Encode(bytes), k.backup),
+        throwsA(isA<WrongBackupKey>()),
+      );
+    });
+  });
+
+  test('sign-up backs up, and a new phone restores everything', () async {
+    await addData();
+    await signUp();
+    expect(await phone.read(accountProvider.future), mail);
+    final raw = latin1.decode(base64Decode(cloud.payload!));
+    expect(raw, isNot(contains('Netflix')));
+    final data = await db.exportData();
+    expect(jsonEncode(data), isNot(contains('backup_key')));
+
+    await newPhone();
+    await account().logIn(mail, pass);
+    await db.insertReminder(Reminder(title: 'x', dueAt: DateTime(2030)));
+    await account().restore();
+    expect(await db.getAllowance(), 25000);
+    expect(await db.isOnboarded(), isTrue);
+    expect((await db.categories()).single.name, 'Netflix');
+    final r = (await db.reminders()).single;
+    expect(r.title, 'Ammi hospital bill');
+    expect(r.remindBeforeMin, 0); // the demo lead must not fire on restore
+    expect(cancelled, [1]);
+    expect(synced, [1]);
+  });
+
+  test('another phone cannot silently replace a backup', () async {
+    await addData();
+    await signUp();
+    await account().backUp(); // same phone: no question
+    await newPhone();
+    await account().logIn(mail, pass);
+    final before = cloud.payload;
+    await expectLater(account().backUp(), throwsA(isA<UnseenBackup>()));
+    expect(cloud.payload, before);
+    await account().backUp(replace: true);
+    expect(cloud.payload, isNot(before));
+  });
+
+  test('signing up twice before verifying uses the second password', () async {
+    await account().signUp(mail, 'first password');
+    await signUp();
+    await account().logOut();
+    await account().logIn(mail, pass);
+    expect(await phone.read(accountProvider.future), mail);
+  });
+
+  test('a retry after a failed step does not spend the code again', () async {
+    await account().signUp(mail, pass);
+    cloud.failSetSecret = true;
+    await expectLater(
+      account().confirmCode(mail, pass, '123456', reset: false),
+      throwsException,
+    );
+    expect(await phone.read(accountProvider.future), isNull);
+    cloud.failSetSecret = false;
+    await account().confirmCode(mail, pass, '123456', reset: false);
+    expect(await phone.read(accountProvider.future), mail);
+  });
+
+  test(
+    'reset: new password works, old backup stays locked, data stays',
+    () async {
+      await addData();
+      await signUp();
+      await account().logOut();
+      await account().sendResetCode(mail);
+      await account().confirmCode(
+        mail,
+        'brand new pass',
+        '123456',
+        reset: true,
+      );
+      await expectLater(account().restore(), throwsA(isA<WrongBackupKey>()));
+      expect(await db.getAllowance(), 25000);
+      await account().backUp(replace: true);
+      await account().restore();
+      await account().logOut();
+      await expectLater(
+        account().logIn(mail, pass),
+        throwsA(isA<AuthException>()),
+      );
+    },
+  );
+
+  test('log out and delete keep the phone data and drop the key', () async {
+    await addData();
+    await signUp();
+    await account().deleteAccount();
+    expect(await phone.read(accountProvider.future), isNull);
+    expect(await db.getSetting('backup_key'), isNull);
+    expect(cloud.payload, isNull);
+    expect((await db.categories()).length, 1);
+  });
+
+  test('a damaged backup changes nothing on the phone', () async {
+    await addData();
+    final bad =
+        jsonDecode(jsonEncode(await db.exportData())) as Map<String, Object?>;
+    (bad['categories'] as List).first['monthly_cost'] = -5;
+    await expectLater(db.importData(bad), throwsA(isA<DatabaseException>()));
+    expect((await db.categories()).single.monthlyCost, 1100);
+    expect(await db.getAllowance(), 25000);
+    expect((await db.reminders()).length, 1);
+    await expectLater(db.importData({'v': 2}), throwsFormatException);
+  });
+
+  testWidgets('form validates, and fits 360 dp at 2x font', (t) async {
+    t.view.physicalSize = const Size(360, 740);
+    t.view.devicePixelRatio = 1;
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          cloudProvider.overrideWithValue(cloud), // logged out
+        ],
+        child: const MaterialApp(home: AccountScreen()),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('email')), 'nope');
+    await t.ensureVisible(find.byType(FilledButton));
+    await t.tap(find.byType(FilledButton));
+    await t.pumpAndSettle();
+    expect(find.text('Sahi email likho'), findsOneWidget);
+    expect(find.text('Kam az kam 10 characters'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+}

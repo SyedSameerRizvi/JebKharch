@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/category.dart';
 import '../../models/presets.dart';
+import '../../providers/account_provider.dart';
 import '../../providers/categories_provider.dart';
 import '../../providers/reminders_provider.dart' show databaseProvider;
+import '../account/account_screen.dart';
 
 /// First launch (AGENTS.md 7.1): allowance + optional nickname, then tap
 /// preset chips. About 30 seconds.
@@ -137,6 +139,11 @@ class _OnboardingState extends ConsumerState<OnboardingScreen> {
     ),
     const SizedBox(height: 16),
     FilledButton(onPressed: _busy ? null : _next, child: const Text('Next')),
+    if (ref.watch(cloudProvider) != null)
+      TextButton(
+        onPressed: _busy ? null : () => openAccount(context, logIn: true),
+        child: const Text('Already have an account? Log in'),
+      ),
   ];
 
   List<Widget> _chips(TextTheme text) {
