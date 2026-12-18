@@ -68,12 +68,16 @@ class CategoriesScreen extends ConsumerWidget {
   }
 }
 
-void _openForm(BuildContext context, [Category? c, int index = 0]) =>
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => CategoryFormScreen(category: c, index: index),
-      ),
-    );
+void _openForm(
+  BuildContext context, [
+  Category? c,
+  int? index,
+  bool once = false,
+]) => Navigator.of(context).push(
+  MaterialPageRoute(
+    builder: (_) => CategoryFormScreen(category: c, index: index, once: once),
+  ),
+);
 
 class _Header extends ConsumerWidget {
   const _Header({required this.s});
@@ -86,7 +90,7 @@ class _Header extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Har mahine fixed',
+          'Is mahine ka kharcha',
           style: text.bodyLarge?.copyWith(color: context.colors.muted),
         ),
         CountingRupees(s.total, style: text.displayMedium),
@@ -148,7 +152,11 @@ class _Slip extends StatelessWidget {
       cost: c.monthlyCost,
       emoji: c.emoji,
       index: index,
-      line: perDay > 0 ? 'Chora to ${formatRs(perDay)}/day' : null,
+      line: c.once
+          ? 'Ek dafa · ${c.createdAt.day}/${c.createdAt.month}'
+          : perDay > 0
+          ? 'Chora to ${formatRs(perDay)}/day'
+          : null,
       onTap: () => _openForm(context, c, index),
     );
     if (CostSlip.isLarge(context)) return slip;
@@ -178,7 +186,7 @@ class _PocketEdge extends StatelessWidget {
           child: CustomPaint(painter: _LipPainter(context.colors)),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
           child: Pressable(
             child: FilledButton.icon(
               style: FilledButton.styleFrom(
@@ -189,6 +197,19 @@ class _PocketEdge extends StatelessWidget {
               onPressed: () => _openForm(context),
               icon: const Icon(Icons.add_rounded),
               label: const Text('Jeb mein kharcha daalo'),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+          child: TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: context.colors.onPocket,
+            ),
+            onPressed: () => _openForm(context, null, null, true),
+            child: const Text(
+              'Aaj kuch liya? Ek dafa ka kharcha',
+              textAlign: TextAlign.center,
             ),
           ),
         ),

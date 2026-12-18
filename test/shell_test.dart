@@ -126,11 +126,11 @@ void main() {
     );
     await t.pumpAndSettle();
     await t.scrollUntilVisible(
-      find.text('Rs 5,000 fixed'),
+      find.text('Rs 5,000 kharcha'),
       150,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Rs 5,000 fixed'), findsOneWidget);
+    expect(find.text('Rs 5,000 kharcha'), findsOneWidget);
     expect(find.text('Rs 20,000 free'), findsOneWidget);
   });
 

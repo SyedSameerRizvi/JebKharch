@@ -122,15 +122,17 @@ class _HomeState extends ConsumerState<HomeScreen> {
                   Rise(
                     2,
                     child: Pressable(
-                      child: s.overBy > 0 && s.categories.isNotEmpty
+                      child: s.overBy > 0 && s.monthly.isNotEmpty
                           ? Card(
                               child: InkWell(
                                 borderRadius: BorderRadius.circular(20),
                                 onTap: () => Navigator.of(context).push(
                                   MaterialPageRoute<void>(
                                     builder: (_) => CategoryFormScreen(
-                                      category: s.categories.first,
-                                      index: 0,
+                                      category: s.monthly.first,
+                                      index: s.categories.indexOf(
+                                        s.monthly.first,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -139,7 +141,7 @@ class _HomeState extends ConsumerState<HomeScreen> {
                                   child: Row(
                                     children: [
                                       Text(
-                                        s.categories.first.emoji ?? '💸',
+                                        s.monthly.first.emoji ?? '💸',
                                         style: const TextStyle(fontSize: 28),
                                       ),
                                       const SizedBox(width: 16),
@@ -150,15 +152,15 @@ class _HomeState extends ConsumerState<HomeScreen> {
                                           children: [
                                             Text(
                                               s.dailyIfDropped(
-                                                        s.categories.first,
+                                                        s.monthly.first,
                                                       ) >
                                                       0
-                                                  ? '${s.categories.first.name} chora to ${formatRs(s.dailyIfDropped(s.categories.first))}/day'
-                                                  : s.categories.first.name,
+                                                  ? '${s.monthly.first.name} chora to ${formatRs(s.dailyIfDropped(s.monthly.first))}/day'
+                                                  : s.monthly.first.name,
                                               style: text.titleMedium,
                                             ),
                                             Text(
-                                              'Sab se bara kharcha, ${formatRs(s.categories.first.monthlyCost)}',
+                                              'Sab se bara monthly kharcha, ${formatRs(s.monthly.first.monthlyCost)}',
                                               style: text.bodySmall?.copyWith(
                                                 color: context.colors.muted,
                                               ),
@@ -270,7 +272,7 @@ class _HomeState extends ConsumerState<HomeScreen> {
   }
 }
 
-/// Fixed costs against free money, resized as they change.
+/// This month's costs against free money, resized as they change.
 class _BudgetBar extends StatelessWidget {
   const _BudgetBar({required this.s});
   final BotSnapshot s;
@@ -302,7 +304,7 @@ class _BudgetBar extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Semantics(
-          label: '${s.pctOf(s.total)}% of allowance fixed',
+          label: '${s.pctOf(s.total)}% of allowance kharcha',
           child: SizedBox(
             height: 12,
             child: LayoutBuilder(
@@ -342,7 +344,7 @@ class _BudgetBar extends StatelessWidget {
           spacing: 20,
           runSpacing: 4,
           children: [
-            figure(s.total, 'fixed'),
+            figure(s.total, 'kharcha'),
             over ? figure(s.allowance, 'allowance') : figure(s.free, 'free'),
           ],
         ),

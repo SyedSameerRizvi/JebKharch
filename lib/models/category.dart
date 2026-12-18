@@ -1,10 +1,12 @@
-/// A monthly cost the user typed in (AGENTS.md 6 / 7.1). Money is whole PKR.
+/// A cost the user typed in (AGENTS.md 6 / 7.1): every month, or [once].
+/// Money is whole PKR.
 class Category {
   const Category({
     this.id,
     required this.name,
     required this.monthlyCost,
     this.emoji,
+    this.once = false,
     required this.createdAt,
   });
 
@@ -12,7 +14,15 @@ class Category {
   final String name;
   final int monthlyCost;
   final String? emoji;
+
+  /// Bought one time, e.g. a movie ticket: counts only in the month of
+  /// [createdAt].
+  final bool once;
   final DateTime createdAt;
+
+  bool countsIn(DateTime month) =>
+      !once ||
+      (createdAt.year == month.year && createdAt.month == month.month);
 
   static const maxName = 40;
   static const maxCost = 1000000;
@@ -23,6 +33,7 @@ class Category {
         name: name ?? this.name,
         monthlyCost: monthlyCost ?? this.monthlyCost,
         emoji: emoji ?? this.emoji,
+        once: once,
         createdAt: createdAt,
       );
 
@@ -31,6 +42,7 @@ class Category {
     'name': name,
     'monthly_cost': monthlyCost,
     'emoji': emoji,
+    'once': once ? 1 : 0,
     'created_at': createdAt.millisecondsSinceEpoch,
   };
 
@@ -39,6 +51,7 @@ class Category {
     name: m['name'] as String,
     monthlyCost: m['monthly_cost'] as int,
     emoji: m['emoji'] as String?,
+    once: m['once'] == 1, // not in older backups
     createdAt: DateTime.fromMillisecondsSinceEpoch(m['created_at'] as int),
   );
 }

@@ -17,6 +17,12 @@ class BotSnapshot {
   final List<Category> categories; // most expensive first
   final int daysLeft; // including today
 
+  /// Costs that can still be cut; one-time costs are already spent.
+  List<Category> get monthly => [
+    for (final c in categories)
+      if (!c.once) c,
+  ];
+
   int get total => categories.fold(0, (sum, c) => sum + c.monthlyCost);
   int get free => allowance - total;
   int get overBy => free < 0 ? -free : 0;
@@ -49,12 +55,16 @@ class BotSnapshot {
   Map<String, Object?> toJson() => {
     'allowance': allowance,
     'categories': [
-      for (final c in categories)
+      // The Worker keeps 30 too; a long list would pass its size limit.
+      for (final c in categories.take(30))
         {
           'name': c.name,
           'cost': c.monthlyCost,
           'pct_of_allowance': pctOf(c.monthlyCost),
-          'daily_limit_if_dropped': dailyIfDropped(c),
+          if (c.once)
+            'one_time': true
+          else
+            'daily_limit_if_dropped': dailyIfDropped(c),
         },
     ],
     'total': total,
@@ -72,7 +82,10 @@ BotSnapshot buildSnapshot({
   required DateTime now,
 }) => BotSnapshot(
   allowance: allowance < 0 ? 0 : allowance,
-  categories: categories,
+  categories: [
+    for (final c in categories)
+      if (c.countsIn(now)) c,
+  ],
   // Day 0 of next month = last day of this month.
   daysLeft: DateTime(now.year, now.month + 1, 0).day - now.day + 1,
 );

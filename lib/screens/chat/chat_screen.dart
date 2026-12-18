@@ -681,7 +681,7 @@ class _QuickAsks extends StatelessWidget {
                         ),
                       ),
                     for (final q in [
-                      if (money && s!.categories.isNotEmpty) 'Kya cut karun?',
+                      if (money && s!.monthly.isNotEmpty) 'Kya cut karun?',
                       if (money) 'Aaj ka kitna bachta hai?',
                       if (money) 'Mera budget theek hai?',
                       'Kuch mazay ka sunao',
@@ -744,8 +744,8 @@ class _Intro extends StatelessWidget {
             ),
           for (final prompt in [
             if (s.allowance > 0) 'Daily limit kya hai?',
-            if (s.categories.isNotEmpty)
-              '${s.categories.first.name} rakhun ya chor dun?',
+            if (s.monthly.isNotEmpty)
+              '${s.monthly.first.name} rakhun ya chor dun?',
           ])
             Rise(
               2,

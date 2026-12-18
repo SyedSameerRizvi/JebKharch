@@ -10,13 +10,21 @@ import '../../widgets/cost_slip.dart';
 import '../../widgets/labeled_field.dart';
 import '../../widgets/motion.dart';
 
-/// Add or edit one monthly cost. On add, preset chips prefill the fields.
+/// Add or edit one cost, monthly or one-time. On add, preset chips prefill the fields.
 class CategoryFormScreen extends ConsumerStatefulWidget {
-  const CategoryFormScreen({super.key, this.category, this.index});
+  const CategoryFormScreen({
+    super.key,
+    this.category,
+    this.index,
+    this.once = false,
+  });
   final Category? category;
 
   /// Place in the Kharcha list, for the same paper colour.
   final int? index;
+
+  /// Start a new cost as one-time.
+  final bool once;
 
   @override
   ConsumerState<CategoryFormScreen> createState() => _CategoryFormState();
@@ -29,6 +37,7 @@ class _CategoryFormState extends ConsumerState<CategoryFormScreen> {
     text: widget.category == null ? '' : '${widget.category!.monthlyCost}',
   );
   late final _emoji = TextEditingController(text: widget.category?.emoji);
+  late bool _once = widget.category?.once ?? widget.once;
   bool _saving = false;
 
   @override
@@ -50,12 +59,18 @@ class _CategoryFormState extends ConsumerState<CategoryFormScreen> {
     if (!_form.currentState!.validate()) return;
     setState(() => _saving = true);
     final emoji = _emoji.text.trim();
+    final old = widget.category;
     final c = Category(
-      id: widget.category?.id,
+      id: old?.id,
       name: _name.text.trim(),
       monthlyCost: int.parse(_cost.text.trim()),
       emoji: emoji.isEmpty ? null : emoji,
-      createdAt: widget.category?.createdAt ?? DateTime.now(),
+      once: _once,
+      // A one-time cost counts in its own month, so an old monthly cost that
+      // becomes one-time is spent now.
+      createdAt: old == null || (_once && !old.once)
+          ? DateTime.now()
+          : old.createdAt,
     );
     try {
       await ref.read(categoriesProvider.notifier).save(c);
@@ -121,6 +136,29 @@ class _CategoryFormState extends ConsumerState<CategoryFormScreen> {
                   builder: (_, _) => _preview(),
                 ),
                 const SizedBox(height: 20),
+                Rise(
+                  0,
+                  child: LabeledField(
+                    'Kab lagta hai?',
+                    child: Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final (once, label) in const [
+                          (false, 'Har mahine'),
+                          (true, 'Sirf ek dafa'),
+                        ])
+                          ChoiceChip(
+                            label: Text(label),
+                            selected: _once == once,
+                            onSelected: (_) {
+                              HapticFeedback.selectionClick();
+                              setState(() => _once = once);
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
                 if (adding)
                   Rise(
                     0,
@@ -129,7 +167,8 @@ class _CategoryFormState extends ConsumerState<CategoryFormScreen> {
                       child: Wrap(
                         spacing: 8,
                         children: [
-                          for (final (i, p) in presets.indexed)
+                          for (final (i, p)
+                              in (_once ? oncePresets : presets).indexed)
                             Rise(
                               i ~/ 2,
                               child: ActionChip(
@@ -149,7 +188,9 @@ class _CategoryFormState extends ConsumerState<CategoryFormScreen> {
                     'Name',
                     child: TextFormField(
                       controller: _name,
-                      decoration: const InputDecoration(hintText: 'Netflix'),
+                      decoration: InputDecoration(
+                        hintText: _once ? 'Movie ticket' : 'Netflix',
+                      ),
                       maxLength: Category.maxName,
                       buildCounter: nearLimitCounter,
                       textCapitalization: TextCapitalization.words,
@@ -165,7 +206,7 @@ class _CategoryFormState extends ConsumerState<CategoryFormScreen> {
                       Expanded(
                         flex: 5,
                         child: LabeledField(
-                          'Monthly cost',
+                          _once ? 'Kitne lage?' : 'Monthly cost',
                           child: TextFormField(
                             controller: _cost,
                             decoration: const InputDecoration(
@@ -246,7 +287,9 @@ class _CategoryFormState extends ConsumerState<CategoryFormScreen> {
           ? null
           : after.overBy > 0
           ? 'Budget ${formatRs(after.overBy)} se over'
-          : 'Phir roz ka limit ${formatRs(after.dailyLimit)}',
+          : after.dailyLimit == now!.dailyLimit
+          ? 'Roz ka limit ${formatRs(now.dailyLimit)}'
+          : 'Roz ${formatRs(now.dailyLimit)} → ${formatRs(after.dailyLimit)}',
       lineAlert: (after?.overBy ?? 0) > 0,
     );
   }

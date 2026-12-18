@@ -24,14 +24,17 @@ class AppDatabase {
     )''';
   static const _addLocal =
       'ALTER TABLE messages ADD COLUMN local INTEGER NOT NULL DEFAULT 0';
+  static const _addOnce =
+      'ALTER TABLE categories ADD COLUMN once INTEGER NOT NULL DEFAULT 0';
   static const maxMessages = 500;
 
   Future<Database> _open() async => openDatabase(
     '${await getDatabasesPath()}/jebkharch.db',
-    version: 3,
+    version: 4,
     onUpgrade: (db, oldVersion, _) async {
       if (oldVersion < 2) await db.execute(_messagesTable);
       if (oldVersion < 3) await db.execute(_addLocal);
+      if (oldVersion < 4) await db.execute(_addOnce);
     },
     onCreate: (db, _) async {
       await db.execute(_messagesTable);
@@ -47,6 +50,7 @@ class AppDatabase {
           emoji TEXT,
           created_at INTEGER NOT NULL
         )''');
+      await db.execute(_addOnce);
       await db.execute('''
         CREATE TABLE reminders (
           id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -136,7 +136,7 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
                 ),
               ),
             ),
-            if (now.categories.isNotEmpty) ...[
+            if (now.monthly.isNotEmpty) ...[
               const SizedBox(height: 24),
               Text('Is ke badle kya chhorun?', style: text.titleMedium),
               const SizedBox(height: 10),
@@ -144,7 +144,7 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
                 spacing: 10,
                 runSpacing: 12,
                 children: [
-                  for (final (i, c) in now.categories.indexed)
+                  for (final (i, c) in now.monthly.indexed)
                     Rise(
                       i,
                       turn: i.isEven ? -.16 : .16,

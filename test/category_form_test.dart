@@ -9,6 +9,11 @@ import 'package:jebkharch/widgets/cost_slip.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _Categories extends CategoriesNotifier {
+  Category? saved;
+
+  @override
+  Future<void> save(Category c) async => saved = c;
+
   @override
   Future<List<Category>> build() async => [
     for (final (i, n) in ['Petrol', 'Netflix'].indexed)
@@ -85,5 +90,53 @@ void main() {
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
     expect(find.text('Netflix'), findsOneWidget);
+  });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('a one-time cost shows the new limit and saves (x$scale)', (
+      t,
+    ) async {
+      await open(t, scale);
+      await t.tap(find.text('Aaj kuch liya? Ek dafa ka kharcha'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.textContaining('Movie ticket').first);
+      await t.tap(find.byTooltip('Fill in Movie ticket, Rs 1,000'));
+      await t.pumpAndSettle();
+      // 2,000 free before, 1,000 after.
+      final now = DateTime.now();
+      final days = DateTime(now.year, now.month + 1, 0).day - now.day + 1;
+      expect(
+        find.text('Roz ${formatRs(2000 ~/ days)} → ${formatRs(1000 ~/ days)}'),
+        findsOneWidget,
+      );
+      await t.ensureVisible(find.text('Save'));
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      final list = t.element(find.byType(CategoriesScreen));
+      final saved = (ProviderScope.containerOf(
+        list,
+      ).read(categoriesProvider.notifier) as _Categories).saved!;
+      expect((saved.name, saved.once), ('Movie ticket', true));
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('an old monthly cost turned one-time counts this month', (
+    t,
+  ) async {
+    await open(t, 1);
+    t.view.physicalSize = const Size(400, 1000);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Netflix'));
+    await t.pumpAndSettle();
+    final list = t.element(find.byType(CategoriesScreen, skipOffstage: false));
+    final notifier = ProviderScope.containerOf(
+      list,
+    ).read(categoriesProvider.notifier) as _Categories;
+    await t.tap(find.text('Sirf ek dafa'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(notifier.saved!.countsIn(DateTime.now()), true);
   });
 }

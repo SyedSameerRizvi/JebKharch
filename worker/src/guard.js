@@ -41,7 +41,9 @@ export function sanitizeSnapshot(raw) {
       name: cleanName(c.name) || "Unnamed",
       cost: int(c.cost),
       pct_of_allowance: pct(c.pct_of_allowance),
-      daily_limit_if_dropped: int(c.daily_limit_if_dropped),
+      ...(c.one_time === true
+        ? { one_time: true }
+        : { daily_limit_if_dropped: int(c.daily_limit_if_dropped) }),
     }));
   // Reminders never reach the bot (AGENTS.md 3.9): `upcoming` from old app builds is dropped.
   return {

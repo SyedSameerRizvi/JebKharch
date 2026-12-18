@@ -306,3 +306,13 @@ test("one slow call -> asked again; a second one -> 502", async () => {
   assert.equal((await worker.fetch(req(), ENV)).status, 502);
   assert.equal(calls, 2);
 });
+
+test("one-time costs are marked as spent, never as something to drop", () => {
+  const s = sanitizeSnapshot({
+    categories: [{ name: "Movie ticket", cost: 800, one_time: true, daily_limit_if_dropped: 900 }],
+  });
+  assert.deepEqual(s.categories[0], { name: "Movie ticket", cost: 800, pct_of_allowance: null, one_time: true });
+  const data = JSON.parse(systemMessage(s, "now").match(/<data>\n(.*)\n<\/data>/)[1]);
+  assert.equal("essential" in data.categories[0], false);
+  assert.equal("daily_limit_if_dropped" in data.categories[0], false);
+});

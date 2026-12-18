@@ -18,7 +18,10 @@ Category? comparisonCost(BotSnapshot s, String message) =>
       r'\b(rakh\w*|chor\w*|chhor\w*|drop|keep|cut|cancel)\b',
       caseSensitive: false,
     ).hasMatch(message)
-    ? matchingCost(s, message)
+    ? switch (matchingCost(s, message)) {
+        Category(once: true) => null, // already spent
+        final c => c,
+      }
     : null;
 
 /// Offline / error / timeout reply (AGENTS.md 7.3). Scripted, local, and
@@ -44,7 +47,17 @@ String fallbackReply(BotSnapshot s, String message) {
   final parts = <String>[];
   final hit = matchingCost(s, message);
 
-  if (hit != null) {
+  final top = s.monthly.firstOrNull;
+  if (hit != null && hit.once) {
+    parts.add('${hit.name} pe ${formatRs(hit.monthlyCost)} lag chuke, wo to gaye.');
+    if (s.allowance > 0) {
+      parts.add(
+        s.overBy > 0
+            ? 'Ab allowance se ${formatRs(s.overBy)} upar hai, lock in fr.'
+            : 'Ab month-end tak ${formatRs(s.dailyLimit)}/day max, lock in 🔒',
+      );
+    }
+  } else if (hit != null) {
     final pct = s.pctOf(hit.monthlyCost);
     parts.add(
       '${hit.name} pe ${formatRs(hit.monthlyCost)}/month ja raha hai'
@@ -66,9 +79,8 @@ String fallbackReply(BotSnapshot s, String message) {
       'hai, yani ${formatRs(s.dailyLimit)}/day till month-end.',
     );
   } else {
-    final top = s.categories.first;
     parts.add(
-      'Fixed kharchay total ${formatRs(s.total)}, sab se bara ${top.name} (${formatRs(top.monthlyCost)}).',
+      'Is mahine ka kharcha ${formatRs(s.total)}, sab se bara ${s.categories.first.name} (${formatRs(s.categories.first.monthlyCost)}).',
     );
     if (s.allowance == 0) {
       parts.add(
@@ -77,8 +89,8 @@ String fallbackReply(BotSnapshot s, String message) {
     } else if (s.overBy > 0) {
       parts.add(
         'Bhai tu allowance se ${formatRs(s.overBy)} upar hai, budget cooked hai 💀 '
-        '${top.name} se cutting shuru kar, sab se zyada asar wahin hai.'
-        '${s.dailyIfDropped(top) > 0 ? ' Wo chora to ${formatRs(s.dailyIfDropped(top))}/day milega.' : ''} Lock in, fr.',
+        '${top == null ? 'Ab month-end tak naya kuch nahi.' : '${top.name} se cutting shuru kar, sab se zyada asar wahin hai.'}'
+        '${top != null && s.dailyIfDropped(top) > 0 ? ' Wo chora to ${formatRs(s.dailyIfDropped(top))}/day milega.' : ''} Lock in, fr.',
       );
     } else {
       parts.add(

@@ -32,7 +32,7 @@ If a decision changes, update it **here** in the same PR.
 2. **Nothing is automated.** The app never creates reminders, categories or expenses by itself. No reading SMS, email, or other apps. Everything is typed in by the user.
    - **Exception, decided 18 Dec: add an expense from chat.** The user can type "Bykea mein 500 mazeed add kar" or "naya kharcha 2000 Turf ka" in the Bot tab. The **app parses this locally in Dart** (`lib/bot/actions.dart`, no LLM), shows a proposal with **Confirm / Cancel**, and writes to SQLite **only after the user taps Confirm**. The LLM never writes anything and must never claim it added or saved something; the Worker guard rejects such replies. Reminders stay read-only from chat (item 9).
 3. **Privacy is priority #1** (changed 18 Dec). SQLite on the phone is the main store and the app works fully without an account. An **optional** account (Supabase) stores one backup that is **encrypted on the phone**, so the team cannot read it. No analytics, no crash reporting that sends data.
-4. **Categories = monthly costs.** A category is `name + monthly cost in PKR` (e.g. Netflix Rs 1,100, Bykea Rs 4,000 estimated). No per-transaction logging in v1.
+4. **Categories = monthly costs.** A category is `name + monthly cost in PKR` (e.g. Netflix Rs 1,100, Bykea Rs 4,000 estimated). **One-time costs, added 18 Dec at the user's request:** something bought today (a movie ticket) is a category with `once = 1`. It counts only in the month of `created_at`, lowers the daily limit, and is never suggested as a cut because it is already spent. Still no past-spending history or charts.
 5. **The bot reads categories from the database**, so the user never re-types their expenses in chat.
 6. **Reminders are user-made**: title + due date/time (e.g. "OS assignment, 20 Dec 11:59 PM"). As the date gets close, a local notification pops up.
 7. **Bot tone:** Gen Z slang, greets and talks in that style. Jebby is a friend first: small talk gets small talk, figures only for money questions. Replies are 2 to 4 short sentences (20 to 55 words) in Roman Urdu + English, also when the user writes in English (18 Dec).
@@ -85,7 +85,8 @@ CREATE TABLE categories (
   name TEXT NOT NULL,
   monthly_cost INTEGER NOT NULL CHECK (monthly_cost >= 0),  -- whole PKR, never double
   emoji TEXT,
-  created_at INTEGER NOT NULL                               -- epoch ms
+  created_at INTEGER NOT NULL,                              -- epoch ms
+  once INTEGER NOT NULL DEFAULT 0                           -- db v4; 1 = counts only in created_at's month
 );
 
 CREATE TABLE reminders (
@@ -115,7 +116,8 @@ Money is always **integer rupees**. Never use `double` for money.
 ### 7.1 Categories
 - List, add, edit, delete. Fields: name, monthly cost (PKR), emoji.
 - Quick-pick chips for common ones: Bykea, Careem, Netflix, Spotify, YouTube Premium, Foodpanda, Mobile package, Canteen, Petrol.
-- Shows monthly total and % of allowance.
+- "Aaj kuch liya? Ek dafa ka kharcha" adds a one-time cost; the form shows the daily limit before → after.
+- Shows this month's total and % of allowance.
 - Onboarding must take about 30 seconds: allowance, then tap preset chips with prefilled typical amounts (editable). This is the answer to "who types all this in?".
 
 ### 7.2 Reminders
@@ -248,4 +250,4 @@ Prepared answer to "why type it when Batwa reads SMS?": students' money is mostl
 
 ## 15. Out of scope (do not build)
 
-Any SMS or email reading, including pasting SMS text (that's Batwa's ground; dropped by council 16 Dec), past-spending charts or history (also Batwa's ground), bank/JazzCash/Easypaisa integration, automatic cloud sync, social login, per-transaction expense logs, iOS build, Google Classroom sync, investment advice.
+Any SMS or email reading, including pasting SMS text (that's Batwa's ground; dropped by council 16 Dec), past-spending charts or history (also Batwa's ground), bank/JazzCash/Easypaisa integration, automatic cloud sync, social login, spending history (one-time costs count for their month only), iOS build, Google Classroom sync, investment advice.

@@ -260,7 +260,12 @@ class ChatNotifier extends Notifier<List<ChatEntry>> {
           );
       }
       await ref.read(categoriesProvider.notifier).save(saved);
-      reply = doneLine(saved.name, saved.monthlyCost, await loadSnapshot(_db));
+      reply = doneLine(
+        saved.name,
+        saved.monthlyCost,
+        await loadSnapshot(_db),
+        once: saved.once,
+      );
     } catch (_) {
       reply = 'Save nahi hua 😵 Kharcha tab se try kar.';
     }
