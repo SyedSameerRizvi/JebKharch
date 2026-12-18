@@ -6,7 +6,7 @@ String greeting(BotSnapshot s, {String? nickname}) {
   final name = nickname == null || nickname.trim().isEmpty
       ? 'bestie'
       : nickname.trim();
-  final hi = 'Assalam o alaikum $name 👋';
+  final hi = 'Assalam o alaikum $name.';
   if (s.categories.isEmpty) {
     return '$hi Apne fixed kharchay Kharcha tab mein add kar, phir asli '
         'hisaab karte hain. Ya seedha kuch bhi pooch le.';

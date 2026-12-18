@@ -95,8 +95,7 @@ class Palette extends ThemeExtension<Palette> {
 }
 
 extension PaletteContext on BuildContext {
-  Palette get colors =>
-      Theme.of(this).extension<Palette>() ?? palettes.first;
+  Palette get colors => Theme.of(this).extension<Palette>() ?? palettes.first;
 }
 
 /// The looks the user can choose from. The first is the default.
@@ -242,10 +241,11 @@ ThemeData themeFor(Palette p) {
   final base = ThemeData(
     useMaterial3: true,
     colorScheme: colors,
-    fontFamily: 'Figtree',
+    fontFamily: 'Onest',
   );
+  // Unbounded is very wide: about 3/4 of the size of a normal font.
   TextStyle title(double size) => TextStyle(
-    fontFamily: 'Baloo',
+    fontFamily: 'Unbounded',
     fontWeight: FontWeight.w800,
     fontSize: size,
     height: 1.15,
@@ -253,38 +253,51 @@ ThemeData themeFor(Palette p) {
   );
   final text = base.textTheme
       .copyWith(
-        displayLarge: title(74),
-        displayMedium: title(52),
-        displaySmall: title(36),
-        headlineLarge: title(32),
-        headlineMedium: title(28),
-        headlineSmall: title(24),
-        titleLarge: title(28),
+        displayLarge: title(57),
+        displayMedium: title(40),
+        displaySmall: title(28),
+        headlineLarge: title(25),
+        headlineMedium: title(21),
+        headlineSmall: title(18),
+        titleLarge: title(22),
         titleMedium: const TextStyle(
-          fontFamily: 'Figtree',
+          fontFamily: 'Onest',
           fontSize: 18,
+          letterSpacing: 0,
           fontWeight: FontWeight.w700,
         ),
         bodyLarge: const TextStyle(
-          fontFamily: 'Figtree',
+          fontFamily: 'Onest',
           fontSize: 16,
+          letterSpacing: 0,
           height: 1.4,
         ),
         bodyMedium: const TextStyle(
-          fontFamily: 'Figtree',
+          fontFamily: 'Onest',
           fontSize: 16,
+          letterSpacing: 0,
           height: 1.4,
         ),
         bodySmall: const TextStyle(
-          fontFamily: 'Figtree',
+          fontFamily: 'Onest',
           fontSize: 14,
+          letterSpacing: 0,
           height: 1.4,
         ),
-        labelSmall: const TextStyle(fontFamily: 'Figtree', fontSize: 13),
-        labelMedium: const TextStyle(fontFamily: 'Figtree', fontSize: 14),
+        labelSmall: const TextStyle(
+          fontFamily: 'Onest',
+          fontSize: 13,
+          letterSpacing: 0,
+        ),
+        labelMedium: const TextStyle(
+          fontFamily: 'Onest',
+          fontSize: 14,
+          letterSpacing: 0,
+        ),
         labelLarge: const TextStyle(
-          fontFamily: 'Figtree',
+          fontFamily: 'Onest',
           fontSize: 16,
+          letterSpacing: 0,
           fontWeight: FontWeight.w700,
         ),
       )
@@ -335,7 +348,7 @@ ThemeData themeFor(Palette p) {
       backgroundColor: p.text,
       contentTextStyle: TextStyle(
         color: p.ground,
-        fontFamily: 'Figtree',
+        fontFamily: 'Onest',
         fontSize: 16,
       ),
       behavior: SnackBarBehavior.floating,
@@ -359,7 +372,7 @@ ThemeData themeFor(Palette p) {
       surfaceTintColor: Colors.transparent,
       labelTextStyle: WidgetStateProperty.resolveWith(
         (s) => TextStyle(
-          fontFamily: 'Figtree',
+          fontFamily: 'Onest',
           fontSize: 13,
           fontWeight: FontWeight.w600,
           color: s.contains(WidgetState.selected) ? p.text : p.muted,

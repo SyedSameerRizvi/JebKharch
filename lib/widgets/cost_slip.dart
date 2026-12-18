@@ -43,7 +43,10 @@ class CostSlip extends StatelessWidget {
     final large = isLarge(context);
     final still = MediaQuery.disableAnimationsOf(context);
     final icon = emoji ?? '💸';
-    final amount = CountingRupees(cost, style: text.headlineSmall);
+    final amount = CountingRupees(
+      cost,
+      style: text.headlineSmall?.copyWith(fontSize: 16),
+    );
     final slip = Pressable(
       child: Material(
         color: colors.slips[index % colors.slips.length],
@@ -56,7 +59,7 @@ class CostSlip extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(18, 20, 18, large ? 20 : 34),
+            padding: EdgeInsets.fromLTRB(16, 20, 16, large ? 20 : 34),
             child: Row(
               children: [
                 // A new emoji pops in.
@@ -73,7 +76,7 @@ class CostSlip extends StatelessWidget {
                     style: const TextStyle(fontSize: 28),
                   ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -90,7 +93,7 @@ class CostSlip extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (!large) ...[const SizedBox(width: 10), amount],
+                if (!large) ...[const SizedBox(width: 8), amount],
               ],
             ),
           ),

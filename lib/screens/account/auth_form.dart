@@ -114,7 +114,7 @@ class _AuthFormState extends ConsumerState<AuthForm> {
     _step == _Step.reset
         ? await account.sendResetCode(_email.text)
         : await account.resendSignUpCode(_email.text);
-    if (mounted) _say('Naya code bhej diya 📩');
+    if (mounted) _say('Naya code bhej diya');
   });
 
   /// Typing a hidden password: the pocket doesn't look.
@@ -131,12 +131,12 @@ class _AuthFormState extends ConsumerState<AuthForm> {
         'Sign up',
       ),
       _Step.logIn => (
-        'Welcome back 👋',
+        'Welcome back',
         'Log in to back up or restore your data.',
         'Log in',
       ),
       _Step.verify => (
-        'Check your email 📩',
+        'Check your email',
         'Enter the code we sent to ${_email.text.trim()}. Spam folder bhi '
             'dekh lo.',
         'Verify',

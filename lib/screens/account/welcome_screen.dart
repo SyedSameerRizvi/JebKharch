@@ -265,13 +265,16 @@ class _HelloNote extends StatelessWidget {
                       color: colors.ink,
                     ),
                   ),
-                  Text(
-                    'Jugaar',
-                    maxLines: 1,
-                    style: text.headlineSmall?.copyWith(
-                      fontSize: 27,
-                      height: 1.1,
-                      color: colors.ink,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Jugaar',
+                      maxLines: 1,
+                      style: text.headlineSmall?.copyWith(
+                        fontSize: 20,
+                        height: 1.1,
+                        color: colors.ink,
+                      ),
                     ),
                   ),
                 ],

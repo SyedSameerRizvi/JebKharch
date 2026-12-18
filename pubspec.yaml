@@ -66,19 +66,19 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   fonts:
-    - family: Baloo
+    - family: Unbounded
       fonts:
-        - asset: assets/fonts/BalooBhaijaan2.ttf
+        - asset: assets/fonts/Unbounded.ttf
           weight: 800
-    - family: Figtree
+    - family: Onest
       fonts:
-        - asset: assets/fonts/Figtree.ttf
+        - asset: assets/fonts/Onest.ttf
           weight: 400
-        - asset: assets/fonts/Figtree.ttf
+        - asset: assets/fonts/Onest.ttf
           weight: 500
-        - asset: assets/fonts/Figtree.ttf
+        - asset: assets/fonts/Onest.ttf
           weight: 600
-        - asset: assets/fonts/Figtree.ttf
+        - asset: assets/fonts/Onest.ttf
           weight: 700
 
   # To add assets to your application, add an assets section, like this:

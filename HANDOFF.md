@@ -2,6 +2,17 @@
 
 Newest entry on top. Every big update lands here (and in the branch's last commit message).
 
+## 18 Dec, night — New fonts, no waving hands (Claude)
+
+Local commit on `feat/pocket-ui`, not pushed, not on the public download page yet.
+
+- Headings and big numbers: **Unbounded**. Everything else: **Onest** (both open licence, files in `assets/fonts/`). The user picked them from rendered options; Baloo and Figtree are gone from the app.
+- Unbounded is very wide: titles use about 3/4 of the old sizes in `lib/theme.dart`. Check 360 dp before making anything bigger.
+- Removed every 👋, and the 📩 on the login form.
+- `site/` still uses the old fonts and screenshots; change them together with the next APK.
+
+---
+
 ## 18 Dec, night — Welcome animation on the login page (Claude)
 
 Local commit on `feat/pocket-ui`, not pushed, **not on the public download page yet** (waiting for the user's OK).

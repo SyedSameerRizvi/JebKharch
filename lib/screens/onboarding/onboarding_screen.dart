@@ -150,7 +150,7 @@ class _OnboardingState extends ConsumerState<OnboardingScreen> {
   }
 
   List<Widget> _allowanceStep(TextTheme text, String? emailName) => [
-    Text('Assalam o alaikum 👋', style: text.headlineMedium),
+    Text('Assalam o alaikum', style: text.headlineMedium),
     const SizedBox(height: 8),
     const Text('Har mahine kitna jeb kharch milta hai?'),
     const SizedBox(height: 16),
