@@ -136,15 +136,46 @@ void main() {
 
   testWidgets('fresh phone: login first, setup after skipping', (t) async {
     await t.pumpWidget(_app(onboarded: false, cloud: _LoggedOut()));
-    await t.pumpAndSettle();
+    // Coins keep drifting on this page, so it never settles.
+    await t.pump(const Duration(seconds: 1));
+    await t.pump();
+    // The hello is playing: a tap skips it and presses nothing underneath.
+    await t.tapAt(t.getCenter(find.text('Continue without an account')));
+    for (var i = 0; i < 6; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
     expect(find.text('Email'), findsOneWidget);
     expect(find.text('Monthly allowance'), findsNothing);
     await t.tap(find.text('Continue without an account'));
     await t.pumpAndSettle();
     expect(find.text('Monthly allowance'), findsOneWidget);
     await t.tap(find.text('Already have an account? Log in'));
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    // Back for the second time: no long hello.
+    await t.tap(find.text('New here? Sign up'));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Save your data'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('login page is still with reduced motion, small and large text', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(360, 640);
+    t.view.devicePixelRatio = 1;
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    t.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearAllTestValues);
+    await t.pumpWidget(_app(onboarded: false, cloud: _LoggedOut()));
+    await t.pumpAndSettle(); // would time out if anything kept moving
+    await t.tap(find.text('Continue without an account'));
     await t.pumpAndSettle();
-    expect(find.text('Email'), findsOneWidget);
+    expect(find.text('Monthly allowance'), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('logged in without data: setup offers the email name', (t) async {

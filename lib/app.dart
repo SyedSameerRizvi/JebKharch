@@ -4,12 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import 'providers/account_provider.dart';
 import 'providers/categories_provider.dart';
 import 'providers/palette_provider.dart';
-import 'screens/account/account_screen.dart';
 import 'screens/account/recovery_code_screen.dart';
+import 'screens/account/welcome_screen.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'screens/shell.dart';
 import 'theme.dart';
 import 'widgets/motion.dart';
+
+const _loading = Scaffold(body: PocketLoader());
 
 /// App root: on a fresh phone login (skippable), then setup, then the 4-tab shell.
 class JebKharchApp extends ConsumerWidget {
@@ -29,17 +31,22 @@ class JebKharchApp extends ConsumerWidget {
           : const Duration(milliseconds: 450),
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
-      transitionBuilder: (child, a) => FadeTransition(
-        opacity: a,
-        child: ScaleTransition(
-          scale: a.drive(Tween(begin: .95, end: 1)),
-          child: child,
-        ),
-      ),
+      // The welcome pocket takes over from the loading one, so
+      // neither of them fades.
+      transitionBuilder: (child, a) =>
+          child is WelcomeScreen || child == _loading
+          ? child
+          : FadeTransition(
+              opacity: a,
+              child: ScaleTransition(
+                scale: a.drive(Tween(begin: .95, end: 1)),
+                child: child,
+              ),
+            ),
       child: ref
           .watch(onboardedProvider)
           .when(
-            loading: () => const Scaffold(body: PocketLoader()),
+            loading: () => _loading,
             // Settings unreadable: skip onboarding rather than block the app.
             error: (_, _) => const Shell(),
             data: (done) {
@@ -53,7 +60,7 @@ class JebKharchApp extends ConsumerWidget {
                 return const OnboardingScreen();
               }
               return account.isLoading && !account.hasValue
-                  ? const Scaffold(body: PocketLoader())
+                  ? _loading
                   : const WelcomeScreen();
             },
           ),

@@ -2,6 +2,18 @@
 
 Newest entry on top. Every big update lands here (and in the branch's last commit message).
 
+## 18 Dec, night — Welcome animation on the login page (Claude)
+
+Local commit on `feat/pocket-ui`, not pushed, **not on the public download page yet** (waiting for the user's OK).
+
+- `lib/screens/account/welcome_screen.dart`: the loading pocket grows, coins drop in, a note pops out ("Assalam o alaikum, Jugaar"), then the same pocket flies to its place above the login form. 3.2 s; a tap skips it. Coming back to the page in the same run plays only the landing.
+- Faint coins and notes drift behind the form, and the pocket floats. This is the one page with endless motion (user's request); it stops when the page closes and is off with reduced motion.
+- The steps of the form (log in, sign up, reset) now grow into each other. No change to accounts or encryption.
+- Widget tests on this page must use `pump(duration)`, not `pumpAndSettle()`.
+- Checked: 166/166 tests, recorded on the emulator. Not checked: a real phone.
+
+---
+
 ## 18 Dec, late night — Live Worker and public download page (Claude)
 
 - The Worker with one-time costs is **deployed** (version `965fb56c`).

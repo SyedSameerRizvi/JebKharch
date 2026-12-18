@@ -29,7 +29,7 @@ class AccountScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Account'),
-        actions: const [_PrivacyButton()],
+        actions: const [PrivacyButton()],
       ),
       body: SafeArea(
         child: ref
@@ -47,34 +47,14 @@ class AccountScreen extends ConsumerWidget {
   }
 }
 
-class _PrivacyButton extends StatelessWidget {
-  const _PrivacyButton();
+class PrivacyButton extends StatelessWidget {
+  const PrivacyButton({super.key});
 
   @override
   Widget build(BuildContext context) => TextButton(
     onPressed: () => Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => const PrivacyScreen())),
     child: const Text('Privacy'),
-  );
-}
-
-/// First screen on a fresh or cleared phone.
-class WelcomeScreen extends ConsumerWidget {
-  const WelcomeScreen({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Jugaar'),
-      actions: const [_PrivacyButton()],
-    ),
-    body: const SafeArea(child: AuthForm(logIn: true)),
-    bottomNavigationBar: SafeArea(
-      child: TextButton(
-        onPressed: () => ref.read(skipLoginProvider.notifier).set(true),
-        child: const Text('Continue without an account'),
-      ),
-    ),
   );
 }
 

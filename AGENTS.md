@@ -217,7 +217,7 @@ test/
 - Home: today's limit on a note in the pocket, fixed vs free bar, next deadline (or the biggest cost when over budget), "Jebby se poocho" button. Over budget it becomes "Kya cut karun?" and asks Jebby that question straight away.
 - "Le lun?" (from Home and Jebby): try a price or drop costs and see the new daily limit. Never saves anything.
 - Kharcha: paper slips above a pocket edge. Reminders: date tiles. Tap a row to edit; delete is inside the form.
-- Motion uses `lib/widgets/motion.dart` and Flutter's own tools: short, never blocks a tap, off when the phone asks for reduced motion.
+- Motion uses `lib/widgets/motion.dart` and Flutter's own tools: short, never blocks a tap, off when the phone asks for reduced motion. The login page alone has a 3-second welcome (a tap skips it) and keeps drifting (18 Dec).
 - Rounded icons in the nav, emoji for costs.
 - Rupee format: `Rs 1,100` (comma thousands, no decimals).
 

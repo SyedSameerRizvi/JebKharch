@@ -92,6 +92,16 @@ class _PageRevealState extends State<PageReveal>
       _RevealScope(animation: _c, side: 0, child: widget.child);
 }
 
+/// The same entrance, run by an [animation] of your own.
+class Reveal extends StatelessWidget {
+  const Reveal({super.key, required this.animation, required this.child});
+  final Animation<double> animation;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) =>
+      _RevealScope(animation: animation, side: 0, child: child);
+}
+
 class _RevealScope extends InheritedWidget {
   const _RevealScope({
     required this.animation,
@@ -238,6 +248,35 @@ class _PocketLoaderState extends State<PocketLoader>
   );
 }
 
+/// A coin that has turned [turns] times.
+void drawCoin(
+  Canvas canvas,
+  Offset centre,
+  double radius,
+  double turns,
+  Palette colors, {
+  double alpha = 1,
+  Color? fill,
+}) {
+  final face = Rect.fromCenter(
+    center: centre,
+    width: radius * (.4 + 1.6 * math.cos(turns * math.pi * 2).abs()),
+    height: radius * 2,
+  );
+  canvas
+    ..drawOval(
+      face,
+      Paint()..color = (fill ?? colors.panel).withValues(alpha: alpha),
+    )
+    ..drawOval(
+      face.deflate(radius * .1),
+      Paint()
+        ..color = colors.rivet.withValues(alpha: alpha)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = radius * .2,
+    );
+}
+
 /// One coin falling from above, turning as it goes, into the pocket.
 class _CoinPainter extends CustomPainter {
   const _CoinPainter(this.t, this.colors);
@@ -246,21 +285,7 @@ class _CoinPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (t >= 1) return;
-    final centre = Offset(size.width / 2, -110 + 135 * t * t);
-    final face = Rect.fromCenter(
-      center: centre,
-      width: 6 + 24 * math.cos(t * math.pi * 2).abs(),
-      height: 30,
-    );
-    canvas
-      ..drawOval(face, Paint()..color = colors.panel)
-      ..drawOval(
-        face.deflate(1.5),
-        Paint()
-          ..color = colors.rivet
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3,
-      );
+    drawCoin(canvas, Offset(size.width / 2, -110 + 135 * t * t), 15, t, colors);
   }
 
   @override
