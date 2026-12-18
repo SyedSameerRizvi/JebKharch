@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../bot/fallback.dart';
 import '../bot/snapshot.dart';
 import '../db/database.dart';
 import '../services/bot_service.dart';
@@ -7,6 +8,27 @@ import 'categories_provider.dart';
 import 'reminders_provider.dart';
 
 final botServiceProvider = Provider<BotService>((ref) => BotService());
+
+/// Whether the user allows online replies; null until asked. Off means nothing
+/// is sent and the bot answers on the phone.
+final botConsentProvider = AsyncNotifierProvider<BotConsent, bool?>(
+  BotConsent.new,
+);
+
+class BotConsent extends AsyncNotifier<bool?> {
+  @override
+  Future<bool?> build() async =>
+      switch (await ref.read(databaseProvider).getSetting('bot_consent')) {
+        '1' => true,
+        '0' => false,
+        _ => null,
+      };
+
+  Future<void> set(bool on) async {
+    await ref.read(databaseProvider).setSetting('bot_consent', on ? '1' : '0');
+    state = AsyncData(on);
+  }
+}
 
 /// Reads the user's latest allowance, categories and reminders from SQLite.
 /// Called before every message, so an edit in Kharcha shows up in the very
@@ -54,7 +76,13 @@ class ChatNotifier extends Notifier<List<ChatMsg>> {
     String reply;
     try {
       final snap = await loadSnapshot(ref.read(databaseProvider));
-      reply = await ref.read(botServiceProvider).reply(snap, state);
+      final bot = ref.read(botServiceProvider);
+      // The privacy gate: no consent, nothing leaves the phone.
+      final allowed =
+          bot.url.isEmpty || await ref.read(botConsentProvider.future) == true;
+      reply = allowed
+          ? await bot.reply(snap, state)
+          : fallbackReply(snap, text);
     } catch (_) {
       reply = 'Uff, data load nahi hua 😵 Ek dafa phir try kar.';
     }

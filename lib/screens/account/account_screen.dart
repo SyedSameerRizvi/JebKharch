@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/reminder.dart' show formatDue;
 import '../../providers/account_provider.dart';
 import '../../providers/reminders_provider.dart' show databaseProvider;
+import '../privacy/privacy_screen.dart';
 import 'auth_form.dart';
 
 void openAccount(BuildContext context, {bool logIn = false}) => Navigator.of(
@@ -19,7 +20,17 @@ class AccountScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: AppBar(title: const Text('Account')),
+    appBar: AppBar(
+      title: const Text('Account'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const PrivacyScreen()),
+          ),
+          child: const Text('Privacy'),
+        ),
+      ],
+    ),
     body: SafeArea(
       child: ref
           .watch(accountProvider)

@@ -147,6 +147,13 @@ class AppDatabase {
     });
   }
 
+  /// Deletes everything on this phone. New tables go here too.
+  Future<void> clearAll() async => (await db).transaction((t) async {
+    for (final table in ['settings', 'categories', 'reminders']) {
+      await t.delete(table);
+    }
+  });
+
   /// Monthly allowance in PKR; 0 when not set yet.
   Future<int> getAllowance() async =>
       int.tryParse(await getSetting('allowance') ?? '') ?? 0;

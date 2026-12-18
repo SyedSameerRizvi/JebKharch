@@ -4,6 +4,27 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 
 ---
 
+## 18 Dec — `feat/privacy`: policy, bot consent, clear phone (Claude)
+
+**Branch:** `feat/privacy`, on top of `feat/accounts`. Merge accounts first.
+
+### Done
+- Account button on all four tabs (on `feat/accounts`). Also fixed there: the two + buttons shared a hero tag, which threw an error whenever a page opened over the tabs.
+- **Account > Privacy:** policy in plain words, "AI replies" switch (only in builds with `BOT_URL`), "Clear this phone".
+- **Consent before the first online message.** The check is in `ChatNotifier.send`, so nothing can skip it. Saying no keeps the offline replies.
+- `flutter analyze` clean, `flutter test` 69/69.
+
+### For the bot teammate
+- When reminders leave the snapshot, also remove "upcoming deadline types and times" from `botReceives` in `lib/screens/privacy/privacy_screen.dart`, and update the note at the bottom of the chat intro.
+- When chats are saved, add their tables to `clearAll()`, `exportData()` and `importData()` in `lib/db/database.dart`, and mention them in the policy.
+- The policy says our Worker saves nothing. Keep that true, or change the text.
+
+### Left
+- A contact email in the policy.
+- Phone test: Privacy > Clear this phone returns to onboarding, and no old reminder fires.
+
+---
+
 ## 18 Dec — `feat/accounts`: optional login and encrypted backup (Claude)
 
 **Branch:** `feat/accounts`, on top of `docs/plan-v2`. The Supabase project is live, and sign-up by emailed code and backup work on the emulator, but **restore, password reset and a real phone are untested**, so don't merge before the steps under "Left" pass.

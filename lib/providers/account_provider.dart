@@ -7,6 +7,7 @@ import '../models/reminder.dart';
 import '../services/cloud.dart';
 import '../services/notifications.dart';
 import '../services/vault.dart';
+import 'bot_provider.dart';
 import 'categories_provider.dart';
 import 'reminders_provider.dart';
 
@@ -125,6 +126,27 @@ class AccountNotifier extends AsyncNotifier<String?> {
     for (final r in await _db.reminders()) {
       await _quietly(() => syncNotification(r));
     }
+    _reload();
+  }
+
+  /// Wipes this phone and logs out. A cloud backup stays.
+  Future<void> clearPhone() async {
+    final old = await _db.reminders();
+    await _db.clearAll();
+    for (final r in old) {
+      await _quietly(() => cancelNotification(r.id!));
+    }
+    final cloud = ref.read(cloudProvider);
+    if (cloud != null) await _quietly(cloud.logOut);
+    _reload();
+    ref.invalidate(chatProvider);
+    ref.invalidate(botConsentProvider);
+    ref.invalidate(backupCardHiddenProvider);
+    ref.invalidateSelf();
+    await future;
+  }
+
+  void _reload() {
     ref.invalidate(categoriesProvider);
     ref.invalidate(allowanceProvider);
     ref.invalidate(remindersProvider);

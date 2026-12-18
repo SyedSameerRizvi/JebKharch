@@ -7,6 +7,7 @@ import 'package:jebkharch/models/category.dart';
 import 'package:jebkharch/models/password.dart';
 import 'package:jebkharch/models/reminder.dart';
 import 'package:jebkharch/providers/account_provider.dart';
+import 'package:jebkharch/providers/bot_provider.dart';
 import 'package:jebkharch/providers/reminders_provider.dart';
 import 'package:jebkharch/screens/account/account_screen.dart';
 import 'package:jebkharch/services/cloud.dart';
@@ -305,6 +306,22 @@ void main() {
     expect(await db.getSetting('backup_key'), isNull);
     expect(cloud.payload, isNull);
     expect((await db.categories()).length, 1);
+  });
+
+  test('clear phone wipes everything local but keeps the backup', () async {
+    await addData();
+    await signUp();
+    await db.setSetting('bot_consent', '1');
+    phone.listen(botConsentProvider, (_, _) {});
+    await account().clearPhone();
+    expect(cancelled, [1]);
+    expect(await db.reminders(), isEmpty);
+    expect(await db.categories(), isEmpty);
+    expect(await db.isOnboarded(), isFalse);
+    expect(await db.getSetting('backup_key'), isNull);
+    expect(await phone.read(botConsentProvider.future), isNull);
+    expect(await phone.read(accountProvider.future), isNull);
+    expect(cloud.payload, isNotNull);
   });
 
   test('a damaged backup changes nothing on the phone', () async {

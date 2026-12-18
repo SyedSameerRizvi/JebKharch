@@ -8,6 +8,7 @@ import '../../providers/categories_provider.dart';
 import '../../providers/reminders_provider.dart';
 import '../account/account_screen.dart';
 import '../categories/categories_screen.dart';
+import '../privacy/privacy_screen.dart';
 import 'budget_summary.dart';
 import 'pocket_avatar.dart';
 
@@ -29,10 +30,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     super.dispose();
   }
 
-  void _send([String? suggestion]) {
+  Future<void> _send([String? suggestion]) async {
     final chat = ref.read(chatProvider.notifier);
     final text = (suggestion ?? _input.text).trim();
     if (chat.waiting || text.isEmpty) return;
+    if (ref.read(botServiceProvider).url.isNotEmpty &&
+        await ref.read(botConsentProvider.future) == null) {
+      if (!mounted) return;
+      final yes = await askBotConsent(context);
+      if (yes == null || !mounted) return;
+      await ref.read(botConsentProvider.notifier).set(yes);
+      if (!mounted || chat.waiting) return;
+    }
     ref.invalidate(snapshotProvider);
     chat.send(text);
     if (suggestion == null) _input.clear();
@@ -44,7 +53,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final messages = ref.watch(chatProvider);
     final waiting = ref.read(chatProvider.notifier).waiting;
     final snapshot = ref.watch(snapshotProvider);
-    final local = ref.watch(botServiceProvider).url.isEmpty;
+    final local =
+        ref.watch(botServiceProvider).url.isEmpty ||
+        ref.watch(botConsentProvider).value != true;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final count = messages.length + (waiting ? 1 : 0);
