@@ -2,6 +2,25 @@
 
 Newest entry on top. Every big update lands here (and in the branch's last commit message).
 
+## Codex review
+
+Reviewed the account diff against origin/Development-Branch in handoff order:
+logout/clear/restore and reset failure paths, recovery pairing, consent and
+privacy text, vault use, SQL policies, and screen async handling. Fixed restore
+retaining a pending recovery wrapper from an older key; added a regression test
+that decrypts the next upload using the server recovery wrapper.
+
+Validation is BLOCKED: both flutter analyze and flutter test fail before running
+because Git rejects SDK ownership at C:/src/flutter. The escalation request
+failed with "approval request failed". The new test has not run.
+
+Not fixed: the backup timestamp check and upload are separate requests, so
+simultaneous phones can overwrite between them; this needs atomic server-side
+concurrency protection and remains a data-loss risk. Bot deadline removal and
+chat persistence remain with the bot teammate. No UI restyle or vault parameter
+changes. No live Supabase calls. Real phone, live recovery/reset, and remaining
+screen sizes are untested; this review is not merge approval.
+
 ---
 
 ## 18 Dec — FOR CODEX: review accounts, backup and privacy (Claude)
