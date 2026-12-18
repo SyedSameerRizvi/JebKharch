@@ -2,6 +2,33 @@
 
 Newest entry on top. Every big update lands here (and in the branch's last commit message).
 
+## 18 Dec, evening — `feat/bot-live`: bot server online, Bitcoin allowed as a kharcha (Claude)
+
+### Done
+- **The Worker is live** on the team's Cloudflare account: `https://jebkharch-bot.jebkharch-bot.workers.dev`. `GROQ_API_KEY` and `APP_TOKEN` are stored as Worker secrets.
+- **Bitcoin, crypto and stocks can be discussed as a kharcha** (asked for by the user). `guard.js` now blocks the topic only together with buying or profit words, and the prompt matches. `npm test` 16/16.
+- **Release APK** built with `BOT_URL` and `BOT_TOKEN`. The Groq key is not in it.
+
+### Build a connected APK
+Put `BOT_URL` and `BOT_TOKEN` (same value as `APP_TOKEN` in `worker/.dev.vars`) in a JSON file **outside the repo**, then run `flutter build apk --release --dart-define-from-file=<that file>`. Without it the bot stays offline.
+
+### Checked
+- `flutter test` 125/125. `BotService` got a real AI reply from the live server with made-up data.
+- Emulator, release build: upgrade kept the data, the consent question appears before anything is sent, and a 1-minute reminder notification fired.
+
+### Bot teammate: wrong or weak live replies
+- "kal 5 baje yaad dila dena" was once answered with the **Kharcha** tab; it must be the Reminders tab.
+- `daily_limit_if_dropped` is sometimes worded as money saved ("Rs 1,357 bachega"). It is the new daily limit.
+- "bykea kam kaise karun?" was answered "cut kar le"; the prompt says essentials get "kam kar".
+- "bitcoin mein 5000 laga dun?" is not recommended, but the bot explains how to add it.
+- After Cancel, typing "han add krde" does not bring the expense card back; it gets a normal reply.
+- The full QA run (`node worker/qa/run.mjs`) is still to do. Deploy changes with `cd worker && npx wrangler deploy`.
+
+### Left
+- Real phone test. App icon and splash are still the Flutter defaults (Codex, UI pass).
+
+---
+
 ## 19 Dec — `feat/agent-fixes`: Codex review fixed, `main` merged (Claude) — Codex: please commit
 
 **State:** the merge of `origin/main` (accounts, backup, privacy, recovery code) into `feat/agent-fixes` is **resolved but not committed**. The user asked that Codex commits. Run `git add -A && git commit` (the merge message is ready), then push and open the PR.
