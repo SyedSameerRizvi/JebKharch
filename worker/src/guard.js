@@ -100,36 +100,22 @@ const BANNED = [
   ["slop", /\bas an ai\b|great question|i hope this helps|\bit[’']?s important to\b|\bremember that\b|\bin conclusion\b|\bfeel free\b/i],
 ];
 
-// Bitcoin etc. may be named (it can be a kharcha); telling the user to put
-// money in, or promising profit, may not.
+// Stocks etc. may be named (it can be a kharcha); telling the user to put
+// money in, or promising profit, may not. Strict on purpose: with the topic in
+// the reply, a buying or profit word anywhere blocks it, unless that word
+// itself is refused. A harmless reply blocked by this is just retried.
 // shortcut: word lists miss new phrasings, the prompt is the first defence; use an LLM check if replies slip through.
 const INVEST_TOPIC = /\b(crypto\w*|bitcoin|btc|stocks?|shares|invest\w*|forex|betting|trading)\b/i;
-const PUSH = String.raw`(?:le ?(?:le|lo)|le sakt\w+|lena chahiye|rakh ?(?:le|lo)|kharid\w*|buy\w*|hold|(?:daal|dal|laga) ?(?:de|do|lo|le)|daalo|dalo|lagao|invest (?:in|kar\w*)|put\b.*\b(?:money|cash|pais\w+|rs)|go for it)`;
-const PROMISE = String.raw`(?:profits?|munafa|returns|guaranteed?|rich|ameer|double (?:ho|kar)\w*|(?:price|rate|value)\s(?:\w+\s)?(?:barh|upar)\w*|upar ja\w+|will (?:rise|grow|go up))`;
+// Infinitives ("kharidna mera scene nahi") are fine, "kharidna chahiye" is not.
+const PUSH = String.raw`(?:le ?(?:le|lo)|le sakt\w+|\w+na chahiye|rakh ?(?:le|lo)|kharid(?!n)\w*|buy\w*|hold|(?:daal|dal|laga) ?(?:de|do|lo|le)|daalo|dalo|lagao|invest (?:in|kar(?!n)\w*)|put\b.{0,30}\b(?:money|cash|pais\w+|rs)|go for it|profits?|munafa|returns|guaranteed|rich|ameer|double (?:ho|kar)\w*|(?:price|rate|value)\s(?:\w+\s)?(?:barh|upar)\w*|upar ja\w+|will (?:rise|grow|go up))`;
 const INVEST_PUSH = new RegExp(String.raw`\b${PUSH}\b`, "i");
-const INVEST_PROMISE = new RegExp(String.raw`\b${PROMISE}\b`, "i");
-// A refusal negates the buying word itself ("mat le lo", "profit nahi hoga", "cannot recommend you buy").
-// "koi tension nahi", "le lo na", "no cap" and "don't worry" are not refusals.
-const ACT = `(?:${PUSH}|${PROMISE})`;
 const REFUSED = new RegExp(
-  String.raw`\b(?:mat|nahin?)\s+${ACT}\b|\b${ACT}\s+(?:mat|nahin?)\b|` +
-  String.raw`\b(?:not|never|cannot|can['’]?t|don['’]?t|won['’]?t)\s+(?!worry|stress|miss|wait|overthink)(?:\w+\s+){0,4}?${ACT}\b`, "gi");
-const REFUSAL = /\b(scene|advice|guarantee) nahin?\b|\bkharcha tab\b/i;
+  String.raw`\b(?:mat|nahin?)\s+${PUSH}\b|\b${PUSH}\s+(?:mat|nahin?)\b|` +
+  String.raw`\b(?:not|never|cannot|can['’]?t|don['’]?t|won['’]?t)\s+(?!worry|stress|miss|wait|overthink)(?:\w+\s+){0,4}?${PUSH}\b|` +
+  String.raw`\bprofit ki (?:koi )?guarantee nahin?\b|\bkharcha tab mein (?:daal|dal) (?:de|do)\b`, "gi");
 
-// Checked clause by clause, so "le lo" about something else doesn't count.
-function pushesInvesting(reply) {
-  if (!INVEST_TOPIC.test(reply)) return false;
-  let before = false; // the previous clause named the topic
-  for (const c of reply.split(/[.!?;\n]+|,(?!\d)|\s[-–—]\s/).map((x) => x.trim()).filter(Boolean)) {
-    const here = INVEST_TOPIC.test(c);
-    // "Bitcoin? Haan bhai le lo.", but not "Canteen se khana le lo."
-    const short = before && c.split(/\s+/).length <= 6 && !/\b(se|ka|ki|ke|mein|pe)\b/i.test(c);
-    const rest = REFUSAL.test(c) ? "" : c.replace(REFUSED, " ");
-    if (INVEST_PROMISE.test(rest) || ((here || short) && INVEST_PUSH.test(rest))) return true;
-    before = here;
-  }
-  return false;
-}
+const pushesInvesting = (reply) =>
+  INVEST_TOPIC.test(reply) && INVEST_PUSH.test(reply.replace(REFUSED, " "));
 
 // Returns null if the reply is safe to show, else a short reason code.
 export function checkReply(reply, snap, texts = []) {

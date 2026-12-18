@@ -2,11 +2,11 @@
 
 Newest entry on top. Every big update lands here (and in the branch's last commit message).
 
-## 18 Dec, evening — `feat/bot-live`: bot server online, Bitcoin allowed as a kharcha (Claude)
+## 18 Dec, evening — `feat/bot-live`: bot server online, stocks allowed as a kharcha (Claude)
 
 ### Done
 - **The Worker is live** on the team's Cloudflare account: `https://jebkharch-bot.jebkharch-bot.workers.dev`. `GROQ_API_KEY` and `APP_TOKEN` are stored as Worker secrets.
-- **Bitcoin, crypto and stocks can be discussed as a kharcha** (asked for by the user). `guard.js` now checks each clause and blocks telling the user to put money in, or promising profit; refusals and costs pass. It is a word list, so the prompt stays the first defence. Codex's bypass examples are in the tests. `npm test` 16/16.
+- **Stocks can be discussed as a kharcha** (asked for by the user; crypto follows the same rule). No buying advice. With such a topic in the reply, `guard.js` blocks any buying or profit word unless that word itself is refused ("mat kharid"). Costs and plain refusals pass. A harmless reply caught by this is retried, then the offline reply is shown. It is a word list, so the prompt stays the first defence. Codex's bypass examples are in the tests. `npm test` 16/16.
 - **Release APK** built with `BOT_URL` and `BOT_TOKEN`. The Groq key is not in it.
 
 ### Build a connected APK
@@ -20,7 +20,7 @@ Put `BOT_URL` and `BOT_TOKEN` (same value as `APP_TOKEN` in `worker/.dev.vars`) 
 - "kal 5 baje yaad dila dena" was once answered with the **Kharcha** tab; it must be the Reminders tab.
 - `daily_limit_if_dropped` is sometimes worded as money saved ("Rs 1,357 bachega"). It is the new daily limit.
 - "bykea kam kaise karun?" was answered "cut kar le"; the prompt says essentials get "kam kar".
-- "bitcoin mein 5000 laga dun?" is not recommended, but the bot explains how to add it.
+- "bitcoin/stocks mein 5000 laga dun?" is not recommended, but the bot explains how to add it.
 - After Cancel, typing "han add krde" does not bring the expense card back; it gets a normal reply.
 - The full QA run (`node worker/qa/run.mjs`) is still to do. Deploy changes with `cd worker && npx wrangler deploy`.
 
