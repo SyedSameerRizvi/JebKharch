@@ -41,11 +41,6 @@ const _policy = [
         'added. Don\'t type anything in the chat that you want to keep secret.',
   ),
   (
-    'Technical logs',
-    'Supabase, Cloudflare and OpenAI may keep standard connection logs, such as '
-        'your IP address.',
-  ),
-  (
     'Your choices',
     'Turn AI replies off below at any time and the bot answers on your phone. '
         'Logging out backs up your data and clears it from this phone. Delete '
