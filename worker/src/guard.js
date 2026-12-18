@@ -106,7 +106,8 @@ const BANNED = [
 const INVEST_TOPIC = /\b(crypto\w*|bitcoin|btc|stocks?|shares|invest\w*|forex|betting|trading)\b/i;
 const INVEST_PUSH = /\b(le ?(le|lo)|le sakt\w+|lena chahiye|kharid\w*|buy\w*|hold|(daal|dal|laga) ?(de|do|lo|le)|daalo|dalo|lagao|invest (in|kar\w*)|put\b.*\b(money|cash|pais\w+|rs)|go for it)\b/i;
 const INVEST_PROMISE = /\b(profits?|munafa|returns|guaranteed?|rich|ameer|double (ho|kar)\w*|will (rise|grow|go up))\b/i;
-const NEGATED = /\b(mat|nahi|nahin|na|not|never|no|cannot|can['’]?t|don['’]?t|won['’]?t|kharcha tab)\b/i;
+// Not "na" or "no": "le lo na" and "no cap" are slang, not refusals.
+const NEGATED = /\b(mat|nahi|nahin|not|never|cannot|can['’]?t|don['’]?t|won['’]?t|kharcha tab)\b/i;
 
 // Checked clause by clause, so "nahi" or "le lo" about something else doesn't count.
 function pushesInvesting(reply) {
@@ -114,7 +115,8 @@ function pushesInvesting(reply) {
   let before = false; // the previous clause named the topic
   for (const c of reply.split(/[.!?;\n]+|,(?!\d)|\s[-–—]\s/).map((x) => x.trim()).filter(Boolean)) {
     const here = INVEST_TOPIC.test(c);
-    const short = before && c.split(/\s+/).length <= 3; // "Bitcoin? Haan le le."
+    // "Bitcoin? Haan bhai le lo.", but not "Canteen se khana le lo."
+    const short = before && c.split(/\s+/).length <= 6 && !/\b(se|ka|ki|ke|mein|pe)\b/i.test(c);
     if (!NEGATED.test(c) && (INVEST_PROMISE.test(c) || ((here || short) && INVEST_PUSH.test(c)))) return true;
     before = here;
   }
