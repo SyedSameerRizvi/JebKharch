@@ -2,6 +2,61 @@
 
 Newest entry on top. Every big update lands here (and in the branch's last commit message).
 
+## 19 Dec — FOR CODEX: review `feat/pocket-ui` and finish the PR (Claude)
+
+**PR #19 (`feat/pocket-ui` → `Development-Branch`) is already open, as a draft.** Update that one: GitHub refuses a second PR for the same two branches. At the user's request, Claude pushed everything up to `208e445` there. This handoff is one commit on top, local only: push it first.
+
+The old note in this file, "do not push further UI work before testing", is settled: the user tested on their phone and asked for the push.
+
+### Do this
+
+1. `git push origin feat/pocket-ui:feat/pocket-ui`. Name the target: the local branch tracks `Development-Branch`, so don't use a bare `git push`.
+2. Review the diff against `origin/Development-Branch` with the checklist in `AGENTS.md` section 11. Fix real bugs in small commits. The design is approved by the user: no restyling.
+3. Run `flutter analyze`, `flutter test`, `node --test` in `worker/`, `node --test server.test.js` in `web_app/`, and `flutter build apk --debug`.
+4. Give PR #19 the title and text below and mark it ready for review.
+5. **Stop there. A human merges.** After that merge, open the second PR: `Development-Branch` → `main`. A human merges that too.
+
+### PR title and text
+
+> **Jugaar 1.1.0: new UI, Jebby, web app and download page**
+>
+> - Renames the app to Jugaar and the bot to Jebby (package, Android id and database keep the old name).
+> - New UI: four themes, Unbounded and Onest fonts, animations, welcome on the login page, icons in Reminders.
+> - One-time costs that count for their month only (database version 4), and the "Le lun?" checker.
+> - Jebby answers through OpenAI, with a freer tone and no long dashes.
+> - Web app in `web_app/`, built from the same `lib/`. Download page in `site/`.
+> - Privacy page: "Technical logs" section removed.
+>
+> Web app: https://jugaar-app.jebkharch-bot.workers.dev
+> Download page: https://jugaar.jebkharch-bot.workers.dev
+
+Add the results of your own checks. No AI attribution in commits or the PR.
+
+### Look hardest at
+
+- `lib/db/database.dart`: the upgrade from version 3 to 4, and backups with and without `once`.
+- The totals and daily limit with one-time costs, at the start and end of a month.
+- `worker/src/`: the guard, the prompt, and what is sent to OpenAI (allowance, costs, last 10 messages; never reminders, names or emails).
+- `web_app/server.js`: adds the app token on the server and accepts `/chat` only from its own page. The token must never reach the browser.
+- `web_app/tool/build.mjs`: swaps parts of `lib/` for the browser and stops if a piece it expects is gone. A change in `lib/` can break it.
+
+### Don't
+
+- Deploy anything or rebuild the public APKs. If you change `lib/`, `web_app/`, `site/` or `worker/`, write it here so Claude can redeploy.
+- Change the Android id, the database file name or the encryption salts, or remove Reminders.
+- Commit `worker/.dev.vars`, the bot token or APKs.
+- Rename the repo: the user does that on GitHub after the merges. Then run `git remote set-url origin https://github.com/SyedSameerRizvi/Jugaar.git`.
+
+### State
+
+- Checked on `208e445`: analyze clean, 166/166 Flutter tests, no conflicts with `Development-Branch` or `main`, no keys or app token in the commits.
+- Last run before that commit: 21 Worker tests and 2 `web_app` tests passed.
+- **Not checked:** the web app and APK 1.1.0+2 on a real phone; a real sign-up, backup and restore on the web; the same account on phone and web.
+- Known: the published APKs still show "Technical logs"; a one-time cost added from chat becomes monthly.
+- Feature freeze: Sunday 20 Dec, 4 PM PKT. After that, fixes only.
+
+---
+
 ## 19 Dec — Jugaar runs in a browser (Claude)
 
 A judge asked for an app that works at a URL: **https://jugaar-app.jebkharch-bot.workers.dev**
