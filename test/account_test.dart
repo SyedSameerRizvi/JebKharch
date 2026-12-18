@@ -8,6 +8,7 @@ import 'package:jebkharch/models/password.dart';
 import 'package:jebkharch/models/reminder.dart';
 import 'package:jebkharch/providers/account_provider.dart';
 import 'package:jebkharch/providers/bot_provider.dart';
+import 'package:jebkharch/providers/categories_provider.dart';
 import 'package:jebkharch/providers/reminders_provider.dart';
 import 'package:jebkharch/screens/account/account_screen.dart';
 import 'package:jebkharch/services/cloud.dart';
@@ -358,6 +359,40 @@ void main() {
     await db.setOnboarded();
     await account().logIn(mail, pass);
     expect(await db.getAllowance(), 9000);
+  });
+
+  test('name from email', () {
+    expect(nameFromEmail('sameer899@gmail.com'), 'Sameer');
+    expect(nameFromEmail('a.khan@x.com'), 'Khan');
+    expect(nameFromEmail('ali_raza@x.com'), 'Ali');
+    expect(nameFromEmail('12345@x.com'), isNull);
+    expect(nameFromEmail(null), isNull);
+  });
+
+  test('nickname: email name by default, saved with the account', () async {
+    await signUp();
+    phone.listen(displayNameProvider, (_, _) {});
+    await phone.read(nicknameProvider.future);
+    expect(phone.read(displayNameProvider), 'Ali');
+    await addData();
+    expect(await account().setNickname(' Boss '), isTrue);
+    await phone.read(nicknameProvider.future);
+    expect(phone.read(displayNameProvider), 'Boss');
+
+    await newPhone();
+    expect(await db.getNickname(), isNull);
+    await account().logIn(mail, pass);
+    expect(await db.getNickname(), 'Boss');
+    await account().setNickname('');
+    expect(await db.getNickname(), isNull);
+  });
+
+  test('nickname is kept on the phone when the backup fails', () async {
+    await addData();
+    await signUp();
+    cloud.offline = true;
+    expect(await account().setNickname('Boss'), isFalse);
+    expect(await db.getNickname(), 'Boss');
   });
 
   test('clear phone wipes everything local but keeps the backup', () async {

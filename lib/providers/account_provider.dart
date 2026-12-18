@@ -27,6 +27,36 @@ final accountProvider = AsyncNotifierProvider<AccountNotifier, String?>(
   AccountNotifier.new,
 );
 
+/// Login comes first on a fresh phone; true once the user skips it.
+final skipLoginProvider = NotifierProvider<SkipLogin, bool>(SkipLogin.new);
+
+class SkipLogin extends Notifier<bool> {
+  @override
+  bool build() => false;
+  void set(bool skip) => state = skip;
+}
+
+/// `rizvi.sameer99@gmail.com` -> `Rizvi`; null if nothing readable is left.
+String? nameFromEmail(String? email) {
+  final parts = (email ?? '').split('@').first.split(RegExp(r'[^A-Za-z]+'));
+  final name = parts.firstWhere(
+    (part) => part.length > 2, // skip initials: a.khan is Khan
+    orElse: () => parts.first,
+  );
+  if (name.isEmpty) return null;
+  final short = name.length > 20 ? name.substring(0, 20) : name;
+  return short[0].toUpperCase() + short.substring(1).toLowerCase();
+}
+
+/// What greetings call the user: nickname, else the name in their email.
+/// Used on the phone only, never sent to the AI.
+final displayNameProvider = Provider<String?>((ref) {
+  final nick = ref.watch(nicknameProvider).value ?? '';
+  return nick.isNotEmpty
+      ? nick
+      : nameFromEmail(ref.watch(accountProvider).value);
+});
+
 /// Time of the cloud backup, null when there is none.
 final backupTimeProvider = FutureProvider.autoDispose<DateTime?>((ref) async {
   if (await ref.watch(accountProvider.future) == null) return null;
@@ -88,8 +118,6 @@ class AccountNotifier extends AsyncNotifier<String?> {
     final keys = await deriveKeys(email, password);
     await _cloud.logIn(normalizeEmail(email), keys.login);
     await _enter(keys);
-    // An empty phone has nothing to lose, so bring the data straight back.
-    if (!await _db.isOnboarded()) await _quietly(restore);
   }
 
   Future<void> resendSignUpCode(String email) =>
@@ -97,6 +125,28 @@ class AccountNotifier extends AsyncNotifier<String?> {
 
   Future<void> sendResetCode(String email) =>
       _cloud.sendResetCode(normalizeEmail(email));
+
+  /// Saves the nickname (empty = use the email name) and backs it up. False if
+  /// it is only on this phone for now.
+  Future<bool> setNickname(String name) async {
+    name.trim().isEmpty
+        ? await _db.deleteSetting('nickname')
+        : await _db.setNickname(name.trim());
+    ref.invalidate(nicknameProvider);
+    return tryBackUp();
+  }
+
+  /// Backs up if someone is logged in. Never throws or replaces another backup.
+  Future<bool> tryBackUp() async {
+    if (await future == null) return false;
+    try {
+      await backUp();
+      return true;
+    } catch (e) {
+      debugPrint('Backup skipped: ${e.runtimeType}');
+      return false;
+    }
+  }
 
   /// Throws [UnseenBackup] if it would replace a backup made elsewhere.
   Future<void> backUp({bool replace = false}) async {
@@ -121,6 +171,7 @@ class AccountNotifier extends AsyncNotifier<String?> {
     final data = await openBackup(backup.payload, key);
     final old = await _db.reminders();
     await _db.importData(data);
+    _reload();
     await _seen(backup.time);
     for (final r in old) {
       await _quietly(() => cancelNotification(r.id!));
@@ -128,7 +179,6 @@ class AccountNotifier extends AsyncNotifier<String?> {
     for (final r in await _db.reminders()) {
       await _quietly(() => syncNotification(r));
     }
-    _reload();
   }
 
   /// Wipes this phone and logs out. A cloud backup stays.
@@ -144,6 +194,7 @@ class AccountNotifier extends AsyncNotifier<String?> {
     ref.invalidate(chatProvider);
     ref.invalidate(botConsentProvider);
     ref.invalidate(backupCardHiddenProvider);
+    ref.invalidate(skipLoginProvider);
     ref.invalidateSelf();
     await future;
   }
@@ -181,6 +232,9 @@ class AccountNotifier extends AsyncNotifier<String?> {
   Future<void> _enter(AccountKeys keys) async {
     await _db.deleteSetting('backup_seen');
     await _db.setSetting('backup_key', keys.backup);
+    // An empty phone has nothing to lose, so bring the data straight back.
+    // Before the refresh below, or setup would flash up first.
+    if (!await _db.isOnboarded()) await _quietly(restore);
     ref.invalidateSelf();
     await future;
   }

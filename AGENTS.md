@@ -144,6 +144,7 @@ Money is always **integer rupees**. Never use `double` for money.
 - The phone derives two values from the password (Argon2id): one is the Supabase login password, the other is the encryption key. The real password never leaves the phone.
 - New passwords need 10+ characters with a capital, a small letter, a number and a special character, and must not be guessable (`lib/models/password.dart`). Logging in does not apply these rules, so older accounts still work.
 - **Logging out backs up, then wipes the phone**, so the next user sees nothing. If the backup fails, ask before losing changes. Logging in on an empty phone restores automatically. Deleting the account keeps the phone's data.
+- **Login comes first** on a fresh or cleared phone, with "Continue without an account" below it; then allowance and nickname. Without a nickname, greetings use the name in the email. The nickname can be changed on the Account page and is saved in that account's backup. Names stay out of AI messages.
 - Verification and reset use a code typed into the app, not a link.
 - **Resetting a password does not unlock the old backup.** Log out wipes the phone, so log out + forgotten password = data lost. The log out and reset screens warn about this.
 - Restore replaces the phone's data after a warning, then reschedules notifications. No merging, no automatic sync.

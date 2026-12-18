@@ -13,7 +13,8 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 - **Account > Privacy:** policy in plain words, "AI replies" switch (only in builds with `BOT_URL`), "Clear this phone".
 - **Consent before the first online message.** The check is in `ChatNotifier.send`, so nothing can skip it. Saying no keeps the offline replies.
 - **Log out now backs up and wipes the phone**; logging in on an empty phone restores automatically. On `feat/accounts` alone, log out still keeps the data, so merge both branches.
-- `flutter analyze` clean, `flutter test` 74/74.
+- **Login is the first screen** on a fresh phone (skippable), then allowance and nickname. Nickname can be edited on the Account page; without one, Home and Bot greet with the name in the email.
+- `flutter analyze` clean, `flutter test` 80/80.
 
 ### For the bot teammate
 - When reminders leave the snapshot, also remove "upcoming deadline types and times" from `botReceives` in `lib/screens/privacy/privacy_screen.dart`, and update the note at the bottom of the chat intro.

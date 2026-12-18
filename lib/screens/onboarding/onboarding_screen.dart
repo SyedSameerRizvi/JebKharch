@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,7 +8,6 @@ import '../../models/presets.dart';
 import '../../providers/account_provider.dart';
 import '../../providers/categories_provider.dart';
 import '../../providers/reminders_provider.dart' show databaseProvider;
-import '../account/account_screen.dart';
 
 /// First launch (AGENTS.md 7.1): allowance + optional nickname, then tap
 /// preset chips. About 30 seconds.
@@ -63,6 +64,8 @@ class _OnboardingState extends ConsumerState<OnboardingScreen> {
 
   Future<void> _done() => _run(() async {
     await ref.read(databaseProvider).setOnboarded();
+    // First backup of a new account. Don't make the user wait for it.
+    unawaited(ref.read(accountProvider.notifier).tryBackUp());
     ref.invalidate(onboardedProvider);
   });
 
@@ -100,13 +103,18 @@ class _OnboardingState extends ConsumerState<OnboardingScreen> {
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(24),
-          children: _step2 ? _chips(text) : _allowanceStep(text),
+          children: _step2
+              ? _chips(text)
+              : _allowanceStep(
+                  text,
+                  nameFromEmail(ref.watch(accountProvider).value),
+                ),
         ),
       ),
     );
   }
 
-  List<Widget> _allowanceStep(TextTheme text) => [
+  List<Widget> _allowanceStep(TextTheme text, String? emailName) => [
     Text('Assalam o alaikum 👋', style: text.headlineMedium),
     const SizedBox(height: 8),
     const Text('Har mahine kitna jeb kharch milta hai?'),
@@ -132,16 +140,25 @@ class _OnboardingState extends ConsumerState<OnboardingScreen> {
             controller: _nickname,
             maxLength: 20,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Nickname (optional)'),
+            decoration: InputDecoration(
+              labelText: 'Nickname (optional)',
+              helperText: emailName == null
+                  ? null
+                  : 'Leave empty and we\'ll call you $emailName.',
+              helperMaxLines: 3,
+            ),
           ),
         ],
       ),
     ),
     const SizedBox(height: 16),
     FilledButton(onPressed: _busy ? null : _next, child: const Text('Next')),
-    if (ref.watch(cloudProvider) != null)
+    if (ref.watch(cloudProvider) != null &&
+        ref.watch(accountProvider).value == null)
       TextButton(
-        onPressed: _busy ? null : () => openAccount(context, logIn: true),
+        onPressed: _busy
+            ? null
+            : () => ref.read(skipLoginProvider.notifier).set(false),
         child: const Text('Already have an account? Log in'),
       ),
   ];

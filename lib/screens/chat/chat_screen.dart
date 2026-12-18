@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../bot/greetings.dart';
 import '../../bot/snapshot.dart';
+import '../../providers/account_provider.dart';
 import '../../providers/bot_provider.dart';
 import '../../providers/categories_provider.dart';
 import '../../providers/reminders_provider.dart';
@@ -53,6 +54,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final messages = ref.watch(chatProvider);
     final waiting = ref.read(chatProvider.notifier).waiting;
     final snapshot = ref.watch(snapshotProvider);
+    final name = ref.watch(displayNameProvider);
     final local =
         ref.watch(botServiceProvider).url.isEmpty ||
         ref.watch(botConsentProvider).value != true;
@@ -123,6 +125,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       ),
                       data: (s) => _Intro(
                         s: s,
+                        name: name,
                         showPrompts: messages.isEmpty,
                         local: local,
                         onPrompt: _send,
@@ -260,11 +263,13 @@ class _Bubble extends StatelessWidget {
 class _Intro extends StatelessWidget {
   const _Intro({
     required this.s,
+    required this.name,
     required this.showPrompts,
     required this.local,
     required this.onPrompt,
   });
   final BotSnapshot s;
+  final String? name;
   final bool showPrompts;
   final bool local;
   final ValueChanged<String> onPrompt;
@@ -277,7 +282,7 @@ class _Intro extends StatelessWidget {
       children: [
         BudgetSummary(snapshot: s),
 
-        _Bubble(text: greeting(s)),
+        _Bubble(text: greeting(s, nickname: name)),
         if (showPrompts) ...[
           const SizedBox(height: 24),
           if (s.allowance == 0 || s.categories.isEmpty)

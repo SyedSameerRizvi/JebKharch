@@ -15,6 +15,11 @@ class _LoggedOut extends Fake implements Cloud {
   String? get email => null;
 }
 
+class _LoggedIn extends AccountNotifier {
+  @override
+  Future<String?> build() async => 'sameer899@gmail.com';
+}
+
 class _Cats extends CategoriesNotifier {
   _Cats(this.list);
   final List<Category> list;
@@ -34,7 +39,7 @@ class _Reminders extends RemindersNotifier {
   Future<List<Reminder>> build() async => [];
 }
 
-Widget _app({bool onboarded = true, int allowance = 0, List<Category> cats = const [], Cloud? cloud}) =>
+Widget _app({bool onboarded = true, int allowance = 0, List<Category> cats = const [], Cloud? cloud, bool loggedIn = false}) =>
     ProviderScope(
       overrides: [
         onboardedProvider.overrideWith((ref) async => onboarded),
@@ -43,6 +48,7 @@ Widget _app({bool onboarded = true, int allowance = 0, List<Category> cats = con
         allowanceProvider.overrideWith(() => _Allowance(allowance)),
         remindersProvider.overrideWith(_Reminders.new),
         cloudProvider.overrideWithValue(cloud),
+        if (loggedIn) accountProvider.overrideWith(_LoggedIn.new),
         backupCardHiddenProvider.overrideWith((ref) async => true),
       ],
       child: const JebKharchApp(),
@@ -85,6 +91,36 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('20% of Rs 25,000 allowance'), findsOneWidget);
     expect(find.textContaining('Free: Rs 20,000'), findsOneWidget);
+  });
+
+  testWidgets('fresh phone: login first, setup after skipping', (t) async {
+    await t.pumpWidget(_app(onboarded: false, cloud: _LoggedOut()));
+    await t.pumpAndSettle();
+    expect(find.text('Email'), findsOneWidget);
+    expect(find.text('Monthly allowance'), findsNothing);
+    await t.tap(find.text('Continue without an account'));
+    await t.pumpAndSettle();
+    expect(find.text('Monthly allowance'), findsOneWidget);
+    await t.tap(find.text('Already have an account? Log in'));
+    await t.pumpAndSettle();
+    expect(find.text('Email'), findsOneWidget);
+  });
+
+  testWidgets('logged in without data: setup offers the email name', (t) async {
+    await t.pumpWidget(_app(onboarded: false, cloud: _LoggedOut(), loggedIn: true));
+    await t.pumpAndSettle();
+    expect(find.text('Monthly allowance'), findsOneWidget);
+    expect(find.text("Leave empty and we'll call you Sameer."), findsOneWidget);
+    expect(find.text('Already have an account? Log in'), findsNothing);
+  });
+
+  testWidgets('Home and Bot greet with the email name', (t) async {
+    await t.pumpWidget(_app(cloud: _LoggedOut(), loggedIn: true));
+    await t.pumpAndSettle();
+    expect(find.textContaining('alaikum Sameer'), findsOneWidget);
+    await t.tap(find.text('Ask the bot'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('alaikum Sameer'), findsOneWidget);
   });
 
   testWidgets('not onboarded shows allowance step and validates it', (t) async {

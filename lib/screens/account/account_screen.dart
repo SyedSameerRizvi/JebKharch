@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/reminder.dart' show formatDue;
 import '../../providers/account_provider.dart';
+import '../../providers/categories_provider.dart' show nicknameProvider;
 import '../../providers/reminders_provider.dart' show databaseProvider;
 import '../privacy/privacy_screen.dart';
 import '../shell.dart' show tabProvider;
@@ -23,14 +24,7 @@ class AccountScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
     appBar: AppBar(
       title: const Text('Account'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const PrivacyScreen()),
-          ),
-          child: const Text('Privacy'),
-        ),
-      ],
+      actions: const [_PrivacyButton()],
     ),
     body: SafeArea(
       child: ref
@@ -42,6 +36,37 @@ class AccountScreen extends ConsumerWidget {
             data: (email) =>
                 email == null ? AuthForm(logIn: logIn) : _Backup(email: email),
           ),
+    ),
+  );
+}
+
+class _PrivacyButton extends StatelessWidget {
+  const _PrivacyButton();
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: () => Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const PrivacyScreen())),
+    child: const Text('Privacy'),
+  );
+}
+
+/// First screen on a fresh or cleared phone.
+class WelcomeScreen extends ConsumerWidget {
+  const WelcomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+    appBar: AppBar(
+      title: const Text('JebKharch'),
+      actions: const [_PrivacyButton()],
+    ),
+    body: const SafeArea(child: AuthForm(logIn: true)),
+    bottomNavigationBar: SafeArea(
+      child: TextButton(
+        onPressed: () => ref.read(skipLoginProvider.notifier).set(true),
+        child: const Text('Continue without an account'),
+      ),
     ),
   );
 }
@@ -59,10 +84,10 @@ class _BackupState extends ConsumerState<_Backup> {
 
   AccountNotifier get _account => ref.read(accountProvider.notifier);
 
-  Future<void> _run(Future<void> Function() job, String done) async {
+  Future<void> _run(Future<void> Function() job, String? done) async {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
-    String message;
+    String? message;
     try {
       await job();
       message = done;
@@ -73,6 +98,7 @@ class _BackupState extends ConsumerState<_Backup> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+    if (message == null) return;
     messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
@@ -112,6 +138,27 @@ class _BackupState extends ConsumerState<_Backup> {
       );
       if (yes) await _run(() => _account.backUp(replace: true), done);
     }
+  }
+
+  Future<void> _editNickname() async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => _NicknameDialog(ref.read(nicknameProvider).value ?? ''),
+    );
+    if (name == null || !mounted) return;
+    var saved = false;
+    await _run(() async => saved = await _account.setNickname(name), null);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          saved
+              ? 'Nickname saved ✅'
+              : 'Saved on this phone. Tap "Back up now" to save it to your '
+                    'account.',
+        ),
+      ),
+    );
   }
 
   Future<void> _restore() async {
@@ -183,6 +230,14 @@ class _BackupState extends ConsumerState<_Backup> {
       padding: const EdgeInsets.all(24),
       children: [
         Text(widget.email, style: Theme.of(context).textTheme.titleMedium),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Nickname'),
+          subtitle: Text(ref.watch(displayNameProvider) ?? 'Not set'),
+          trailing: const Icon(Icons.edit_outlined),
+          enabled: !_busy,
+          onTap: _editNickname,
+        ),
         const SizedBox(height: 8),
         Text(
           backup.when(
@@ -220,6 +275,51 @@ class _BackupState extends ConsumerState<_Backup> {
       ],
     );
   }
+}
+
+class _NicknameDialog extends StatefulWidget {
+  const _NicknameDialog(this.current);
+  final String current;
+
+  @override
+  State<_NicknameDialog> createState() => _NicknameDialogState();
+}
+
+class _NicknameDialogState extends State<_NicknameDialog> {
+  late final _name = TextEditingController(text: widget.current);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
+    title: const Text('Nickname'),
+    content: TextField(
+      controller: _name,
+      autofocus: true,
+      maxLength: 20,
+      textCapitalization: TextCapitalization.words,
+      decoration: const InputDecoration(
+        helperText: 'Leave empty to use the name in your email.',
+        helperMaxLines: 3,
+      ),
+      onSubmitted: (v) => Navigator.pop(context, v),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      TextButton(
+        onPressed: () => Navigator.pop(context, _name.text),
+        child: const Text('Save'),
+      ),
+    ],
+  );
 }
 
 /// App bar button on every tab. Hidden when accounts are not set up.
