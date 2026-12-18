@@ -179,6 +179,21 @@ class _BackupState extends ConsumerState<_Backup> {
   }
 }
 
+/// App bar button on every tab. Hidden when accounts are not set up.
+class AccountButton extends ConsumerWidget {
+  const AccountButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      ref.watch(cloudProvider) == null
+      ? const SizedBox.shrink()
+      : IconButton(
+          tooltip: 'Account',
+          icon: const Icon(Icons.account_circle_outlined),
+          onPressed: () => openAccount(context),
+        );
+}
+
 /// Home invite to sign up. Gone once logged in or dismissed.
 class BackupCard extends ConsumerWidget {
   const BackupCard({super.key});

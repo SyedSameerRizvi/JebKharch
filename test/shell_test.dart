@@ -4,10 +4,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:jebkharch/app.dart';
 import 'package:jebkharch/models/category.dart';
 import 'package:jebkharch/models/reminder.dart';
+import 'package:jebkharch/providers/account_provider.dart';
 import 'package:jebkharch/providers/categories_provider.dart';
 import 'package:jebkharch/providers/reminders_provider.dart';
+import 'package:jebkharch/services/cloud.dart';
 
 // sqflite does not run in `flutter test`, so every DB-backed provider is faked.
+class _LoggedOut extends Fake implements Cloud {
+  @override
+  String? get email => null;
+}
+
 class _Cats extends CategoriesNotifier {
   _Cats(this.list);
   final List<Category> list;
@@ -27,7 +34,7 @@ class _Reminders extends RemindersNotifier {
   Future<List<Reminder>> build() async => [];
 }
 
-Widget _app({bool onboarded = true, int allowance = 0, List<Category> cats = const []}) =>
+Widget _app({bool onboarded = true, int allowance = 0, List<Category> cats = const [], Cloud? cloud}) =>
     ProviderScope(
       overrides: [
         onboardedProvider.overrideWith((ref) async => onboarded),
@@ -35,6 +42,8 @@ Widget _app({bool onboarded = true, int allowance = 0, List<Category> cats = con
         categoriesProvider.overrideWith(() => _Cats(cats)),
         allowanceProvider.overrideWith(() => _Allowance(allowance)),
         remindersProvider.overrideWith(_Reminders.new),
+        cloudProvider.overrideWithValue(cloud),
+        backupCardHiddenProvider.overrideWith((ref) async => true),
       ],
       child: const JebKharchApp(),
     );
@@ -52,6 +61,20 @@ void main() {
     await t.tap(find.text('Ask the bot'));
     await t.pumpAndSettle();
     expect(find.text('JebKharch Bot'), findsOneWidget);
+  });
+
+  testWidgets('every tab opens the account page', (t) async {
+    await t.pumpWidget(_app(cloud: _LoggedOut()));
+    await t.pumpAndSettle();
+    for (final tab in ['Home', 'Kharcha', 'Reminders', 'Bot']) {
+      await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(tab)));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Account').hitTestable());
+      await t.pumpAndSettle();
+      expect(find.text('Save your data'), findsOneWidget);
+      await t.pageBack();
+      await t.pumpAndSettle();
+    }
   });
 
   testWidgets('home shows total, % and free money', (t) async {

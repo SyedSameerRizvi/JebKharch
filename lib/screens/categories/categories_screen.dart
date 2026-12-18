@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/category.dart';
 import '../../providers/categories_provider.dart';
+import '../account/account_screen.dart';
 import 'category_form_screen.dart';
 
 /// Kharcha tab (AGENTS.md 7.1): monthly costs, total and % of allowance.
@@ -13,7 +14,10 @@ class CategoriesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final categories = ref.watch(categoriesProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Kharcha')),
+      appBar: AppBar(
+        title: const Text('Kharcha'),
+        actions: const [AccountButton()],
+      ),
       body: categories.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => const Center(
@@ -36,6 +40,7 @@ class CategoriesScreen extends ConsumerWidget {
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: null, // both tabs stay mounted; default tags clash
         onPressed: () => _openForm(context),
         icon: const Icon(Icons.add),
         label: const Text('Add kharcha'),

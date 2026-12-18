@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/reminder.dart';
 import '../../providers/reminders_provider.dart';
+import '../account/account_screen.dart';
 import 'reminder_form_screen.dart';
 
 /// Reminders tab (AGENTS.md 7.2): upcoming first, overdue highlighted, done at
@@ -14,7 +15,10 @@ class RemindersScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final reminders = ref.watch(remindersProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Reminders')),
+      appBar: AppBar(
+        title: const Text('Reminders'),
+        actions: const [AccountButton()],
+      ),
       body: reminders.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => const Center(
@@ -43,6 +47,7 @@ class RemindersScreen extends ConsumerWidget {
         },
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: null, // both tabs stay mounted; default tags clash
         onPressed: () => _openForm(context),
         icon: const Icon(Icons.add),
         label: const Text('Add reminder'),

@@ -5,7 +5,6 @@ import '../../bot/greetings.dart';
 import '../../providers/bot_provider.dart';
 import '../../models/category.dart';
 import '../../models/reminder.dart';
-import '../../providers/account_provider.dart';
 import '../../providers/categories_provider.dart';
 import '../../providers/reminders_provider.dart';
 import '../account/account_screen.dart';
@@ -44,14 +43,7 @@ class HomeScreen extends ConsumerWidget {
           },
           child: const Text('JebKharch'),
         ),
-        actions: [
-          if (ref.watch(cloudProvider) != null)
-            IconButton(
-              tooltip: 'Account',
-              icon: const Icon(Icons.account_circle_outlined),
-              onPressed: () => openAccount(context),
-            ),
-        ],
+        actions: const [AccountButton()],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),

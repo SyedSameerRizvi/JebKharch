@@ -6,6 +6,7 @@ import '../../bot/snapshot.dart';
 import '../../providers/bot_provider.dart';
 import '../../providers/categories_provider.dart';
 import '../../providers/reminders_provider.dart';
+import '../account/account_screen.dart';
 import '../categories/categories_screen.dart';
 import 'budget_summary.dart';
 import 'pocket_avatar.dart';
@@ -52,6 +53,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       appBar: AppBar(
         titleSpacing: 12,
         toolbarHeight: 76,
+        actions: const [AccountButton()],
         title: Row(
           children: [
             CustomPaint(
