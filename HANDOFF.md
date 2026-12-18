@@ -25,7 +25,7 @@ Put `BOT_URL` and `BOT_TOKEN` (same value as `APP_TOKEN` in `worker/.dev.vars`) 
 - The full QA run (`node worker/qa/run.mjs`) is still to do. Deploy changes with `cd worker && npx wrangler deploy`.
 
 ### Left
-- Real phone test. App icon and splash are still the Flutter defaults (Codex, UI pass).
+- The user tested the release APK on a real Android phone (18 Dec) and reported no problems; which steps were covered was not recorded. App icon and splash are still the Flutter defaults (Codex, UI pass).
 
 ---
 
