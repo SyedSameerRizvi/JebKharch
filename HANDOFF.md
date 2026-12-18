@@ -23,7 +23,7 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 ### Checked
 - `cd worker && node --test` 16/16, `flutter analyze` clean, `flutter test` 125/125.
 - Local Worker with the real AI and made-up data: 6 questions answered, none blocked.
-- Your last finished review was of commit `78f222c`; its findings are fixed in `35d1fed`, which you have **not** reviewed yet.
+- Your last finished review was of commit `78f222c`; its findings are fixed in `35d1fed` and the latest commit. A later run was stopped early; the gaps it had found ("khareed lo", "le lena", "kharidna best hai") are fixed too. You have **not** finished a review of these.
 
 ### After the review (human or Claude)
 - **The live server still runs the first, weaker guard.** Run `cd worker && npx wrangler deploy`. The APK does not need a rebuild.

@@ -107,7 +107,7 @@ const BANNED = [
 // shortcut: word lists miss new phrasings, the prompt is the first defence; use an LLM check if replies slip through.
 const INVEST_TOPIC = /\b(crypto\w*|bitcoin|btc|stocks?|shares|invest\w*|forex|betting|trading)\b/i;
 // Infinitives ("kharidna mera scene nahi") are fine, "kharidna chahiye" is not.
-const PUSH = String.raw`(?:le ?(?:le|lo)|le sakt\w+|\w+na chahiye|rakh ?(?:le|lo)|kharid(?!n)\w*|buy\w*|hold|(?:daal|dal|laga) ?(?:de|do|lo|le)|daalo|dalo|lagao|invest (?:in|kar(?!n)\w*)|put\b.{0,30}\b(?:money|cash|pais\w+|rs)|go for it|profits?|munafa|returns|guaranteed|rich|ameer|double (?:ho|kar)\w*|(?:price|rate|value)\s(?:\w+\s)?(?:barh|upar)\w*|upar ja\w+|will (?:rise|grow|go up))`;
+const PUSH = String.raw`(?:le ?(?:le|lo|lena)|lena (?:bhai|yaar)|le sakt\w+|\w+na (?:chahiye|best|sahi|acha|achha)|rakh ?(?:le|lo)|khar(?:i|ee)d(?!n)\w*|buy\w*|hold|(?:daal|dal|laga) ?(?:de|do|lo|le)|daalo|dalo|lagao|accumulate|invest (?:in|kar(?!n)\w*)|put\b.{0,30}\b(?:money|cash|pais\w+|rs)|go for it|profits?|munafa|returns|guaranteed|rich|ameer|double (?:ho|kar)\w*|(?:price|rate|value)\s(?:\w+\s)?(?:barh|upar)\w*|upar ja\w+|will (?:rise|grow|go up))`;
 const INVEST_PUSH = new RegExp(String.raw`\b${PUSH}\b`, "i");
 const REFUSED = new RegExp(
   String.raw`\b(?:mat|nahin?)\s+${PUSH}\b|\b${PUSH}\s+(?:mat|nahin?)\b|` +
