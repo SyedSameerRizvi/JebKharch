@@ -17,7 +17,7 @@ class _LoggedOut extends Fake implements Cloud {
 
 class _LoggedIn extends AccountNotifier {
   @override
-  Future<String?> build() async => 'sameer899@gmail.com';
+  Future<String?> build() async => 'bilal899@example.com';
 }
 
 class _Cats extends CategoriesNotifier {
@@ -110,17 +110,17 @@ void main() {
     await t.pumpWidget(_app(onboarded: false, cloud: _LoggedOut(), loggedIn: true));
     await t.pumpAndSettle();
     expect(find.text('Monthly allowance'), findsOneWidget);
-    expect(find.text("Leave empty and we'll call you Sameer."), findsOneWidget);
+    expect(find.text("Leave empty and we'll call you Bilal."), findsOneWidget);
     expect(find.text('Already have an account? Log in'), findsNothing);
   });
 
   testWidgets('Home and Bot greet with the email name', (t) async {
     await t.pumpWidget(_app(cloud: _LoggedOut(), loggedIn: true));
     await t.pumpAndSettle();
-    expect(find.textContaining('alaikum Sameer'), findsOneWidget);
+    expect(find.textContaining('alaikum Bilal'), findsOneWidget);
     await t.tap(find.text('Ask the bot'));
     await t.pumpAndSettle();
-    expect(find.textContaining('alaikum Sameer'), findsOneWidget);
+    expect(find.textContaining('alaikum Bilal'), findsOneWidget);
   });
 
   testWidgets('not onboarded shows allowance step and validates it', (t) async {

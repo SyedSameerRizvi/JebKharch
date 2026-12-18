@@ -47,7 +47,7 @@ class NewRecoveryCode extends Notifier<String?> {
   void set(String? code) => state = code;
 }
 
-/// `rizvi.sameer99@gmail.com` -> `Rizvi`; null if nothing readable is left.
+/// `ali.raza99@example.com` -> `Ali`; null if nothing readable is left.
 String? nameFromEmail(String? email) {
   final parts = (email ?? '').split('@').first.split(RegExp(r'[^A-Za-z]+'));
   final name = parts.firstWhere(

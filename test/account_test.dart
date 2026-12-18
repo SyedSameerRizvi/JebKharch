@@ -215,12 +215,12 @@ void main() {
   });
 
   test('new passwords must be strong and not guessable', () {
-    String? check(String p) => validateNewPassword(p, email: 'sameer9@x.com');
+    String? check(String p) => validateNewPassword(p, email: 'bilal99@x.com');
     for (final weak in [
       '', 'Ab1!', 'chai#garam7cup', 'CHAI#GARAM7CUP', 'Chai#GaramCup',
       'ChaiGaram7Cup', 'Chai Garam7Cup', // a space is not a special character
       'Password@123', 'P@ssw0rd#92x', 'Qwerty!9876', 'Chai#1234garam',
-      'Pakistan#7786', 'Sameer9!chaiX', 'Aaaaaaaa1!',
+      'Pakistan#7786', 'Bilal99!chaiX', 'Aaaaaaaa1!',
     ]) {
       expect(check(weak), isNotNull, reason: weak);
     }
@@ -479,7 +479,7 @@ void main() {
   });
 
   test('name from email', () {
-    expect(nameFromEmail('sameer899@gmail.com'), 'Sameer');
+    expect(nameFromEmail('bilal899@example.com'), 'Bilal');
     expect(nameFromEmail('a.khan@x.com'), 'Khan');
     expect(nameFromEmail('ali_raza@x.com'), 'Ali');
     expect(nameFromEmail('12345@x.com'), isNull);
