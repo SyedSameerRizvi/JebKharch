@@ -6,7 +6,7 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 
 ### Done
 - **The Worker is live** on the team's Cloudflare account: `https://jebkharch-bot.jebkharch-bot.workers.dev`. `GROQ_API_KEY` and `APP_TOKEN` are stored as Worker secrets.
-- **Bitcoin, crypto and stocks can be discussed as a kharcha** (asked for by the user). `guard.js` now blocks the topic only together with buying or profit words, and the prompt matches. `npm test` 16/16.
+- **Bitcoin, crypto and stocks can be discussed as a kharcha** (asked for by the user). `guard.js` now checks each clause and blocks telling the user to put money in, or promising profit; refusals and costs pass. It is a word list, so the prompt stays the first defence. Codex's bypass examples are in the tests. `npm test` 16/16.
 - **Release APK** built with `BOT_URL` and `BOT_TOKEN`. The Groq key is not in it.
 
 ### Build a connected APK

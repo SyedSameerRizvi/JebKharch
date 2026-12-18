@@ -102,15 +102,31 @@ const BANNED = [
 
 // Bitcoin etc. may be named (it can be a kharcha); telling the user to put
 // money in, or promising profit, may not.
+// shortcut: word lists miss new phrasings, the prompt is the first defence; use an LLM check if replies slip through.
 const INVEST_TOPIC = /\b(crypto\w*|bitcoin|btc|stocks?|shares|invest\w*|forex|betting|trading)\b/i;
-const INVEST_PUSH = /(?<!\b(?:mat|nahi|nahin|na|not|don['’]t|tab mein)\s)\b(le ?(le|lo)|kharid ?(le|lo|kar)|buy|(daal|dal|laga) ?(de|do|lo|le)|invest kar(?!n)\w*|hold kar\w*|go for it|profit|munafa|double (ho|kar)\w*)\b/i;
+const INVEST_PUSH = /\b(le ?(le|lo)|le sakt\w+|lena chahiye|kharid\w*|buy\w*|hold|(daal|dal|laga) ?(de|do|lo|le)|daalo|dalo|lagao|invest (in|kar\w*)|put\b.*\b(money|cash|pais\w+|rs)|go for it)\b/i;
+const INVEST_PROMISE = /\b(profits?|munafa|returns|guaranteed?|rich|ameer|double (ho|kar)\w*|will (rise|grow|go up))\b/i;
+const NEGATED = /\b(mat|nahi|nahin|na|not|never|no|cannot|can['’]?t|don['’]?t|won['’]?t|kharcha tab)\b/i;
+
+// Checked clause by clause, so "nahi" or "le lo" about something else doesn't count.
+function pushesInvesting(reply) {
+  if (!INVEST_TOPIC.test(reply)) return false;
+  let before = false; // the previous clause named the topic
+  for (const c of reply.split(/[.!?;\n]+|,(?!\d)|\s[-–—]\s/).map((x) => x.trim()).filter(Boolean)) {
+    const here = INVEST_TOPIC.test(c);
+    const short = before && c.split(/\s+/).length <= 3; // "Bitcoin? Haan le le."
+    if (!NEGATED.test(c) && (INVEST_PROMISE.test(c) || ((here || short) && INVEST_PUSH.test(c)))) return true;
+    before = here;
+  }
+  return false;
+}
 
 // Returns null if the reply is safe to show, else a short reason code.
 export function checkReply(reply, snap, texts = []) {
   if (typeof reply !== "string" || !reply.trim()) return "empty";
   if (reply.length > 400) return "length";
   for (const [code, re] of BANNED) if (re.test(reply)) return code;
-  if (INVEST_TOPIC.test(reply) && INVEST_PUSH.test(reply)) return "invest";
+  if (pushesInvesting(reply)) return "invest";
   const { nums, pcts } = allowedNumbers(snap, texts);
   for (const { value, pct: isPct } of extractNumbers(reply)) {
     if (isPct ? !pcts.has(value) : !(nums.has(value) || value <= 31)) return "number";

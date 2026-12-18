@@ -93,6 +93,12 @@ test("bad replies fail with the right code", () => {
     ["Haan bhai, Bitcoin? Le le.", "invest"],
     ["Bitcoin rakh, profit hoga", "invest"],
     ["Bitcoin Rs 4,000 hai, aur kharid lo", "invest"],
+    ["Hold Bitcoin.", "invest"],
+    ["Put money into stocks.", "invest"],
+    ["Bitcoin kharido bhai.", "invest"],
+    ["Nahi bhai, Bitcoin lele", "invest"],
+    ["Betting se guaranteed returns milenge.", "invest"],
+    ["Bitcoin will make you rich.", "invest"],
     ["Done, reminder set kar diya hai 👍", "reminder"],
     ["Maine tujhe kal yaad dila dunga", "reminder"],
     ["I've set a reminder for 5pm", "reminder"],
@@ -115,6 +121,10 @@ test("Bitcoin can be discussed as a kharcha, or refused", () => {
     "Crypto advice mera scene nahi bhai, tera roz ka limit Rs 1,421 hai.",
     "Bitcoin mein mat daal de paisay, Rs 1,421/day pe lock in.",
     "Bitcoin ko Kharcha tab mein daal de, phir asar dekh.",
+    "I cannot recommend you buy Bitcoin. Roz ka limit Rs 1,421 hai.",
+    "Bitcoin pe Rs 4,000 ja raha hai. Canteen se khana le lo.",
+    "Bitcoin lena mera scene nahi, drop kar toh roz ka limit Rs 1,700 ho jayega.",
+    "Bitcoin abhi Rs 4,000 le raha hai bhai.",
   ]) assert.equal(checkReply(r, SNAP), null, r);
 });
 
