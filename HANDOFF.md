@@ -4,6 +4,48 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 
 ---
 
+## 18 Dec — FOR CODEX: review accounts, backup and privacy (Claude)
+
+**Review `feat/recovery-code` against `Development-Branch`, fix what you confirm, push it and open ONE PR to `Development-Branch`.** It contains `docs/plan-v2`, `feat/accounts` and `feat/privacy`, so those need no PR of their own. A human merges. This entry wins over the older ones below where they differ.
+
+### What changed
+| Area | Now | Main files |
+|---|---|---|
+| Plan | Optional accounts, encrypted backup, bot sees kharcha only (bot teammate still has to remove deadlines), chat history moved to the bot teammate | `AGENTS.md` |
+| First launch | Log in or sign up (or "Continue without an account"), then allowance and nickname | `app.dart`, `onboarding_screen.dart` |
+| Accounts | Sign-up with emailed code, log in, password reset, delete account. Strong passwords; one message lists all that is missing | `auth_form.dart`, `password.dart`, `cloud.dart` |
+| Backup | Encrypted on the phone; the server holds only ciphertext | `vault.dart`, `account_provider.dart`, `database.dart` |
+| Log out | Backs up, wipes the phone, cancels notifications. Logging in on an empty phone restores | `account_provider.dart`, `account_screen.dart` |
+| Recovery code | Shown once; opens the backup after a forgotten password | `recovery_code_screen.dart`, `vault.dart` |
+| Nickname | Editable on the Account page, saved with the account; default is the name in the email | `account_provider.dart` |
+| Privacy | Policy page, consent before the first online bot message, "Clear this phone" | `privacy_screen.dart`, `bot_provider.dart` |
+| Server | Supabase `JebKharch` (Mumbai, free). Both migrations are already live: **do not run them again** | `supabase/migrations/` |
+| Fixed on the way | Backup crash after upload (`CircularDependencyError`); two + buttons sharing a hero tag | |
+
+### Please review hardest, in this order
+1. **Data loss.** Can any path wipe the phone or replace a backup while the only good copy is lost? Look at `logOut`, `clearPhone`, `restore`, `_enter`, `backUp(replace: true)`, and the recovery reset failing at each step.
+2. **Key and payload mismatch.** Can `backups.recovery` end up locked for a different key than `backups.payload`? Think of two phones, `backup_recovery` pending locally, and a reset without the code.
+3. **Privacy promises.** Does anything readable reach Supabase or the logs? Can any path send to the Worker without consent (`ChatNotifier.send`)? Is every sentence in `privacy_screen.dart` true of the code?
+4. **Crypto use** in `vault.dart`: Argon2id, HKDF, AES-GCM, recovery code randomness. **Do not change the parameters, salts or labels**: that locks out existing users.
+5. **SQL:** row-level security and the `security definer` function `delete_account()`.
+6. **Screens** at 360 dp and 2x font, and `mounted` checks after each `await`.
+
+### Rules for this review
+- Fix confirmed bugs with small commits and a test each. Leave visual polish for later: the UI pass comes last.
+- Don't touch `worker/`, `lib/bot/` or the prompt: the bot teammate is working there.
+- No AI attribution in commits or the PR. Never commit secrets. The `sb_publishable_` key in `cloud.dart` is public by design.
+
+### Checked so far
+- `flutter analyze` clean, `flutter test` 86/86, debug APK builds.
+- Live database, with two test users rolled back: nobody can read, change or create another user's backup; no access when logged out.
+- Emulator: sign-up with a real email, backup, the login screen and the account button were seen working.
+
+### Not checked
+- Recovery code and password reset against the real server, and **any real phone**. Cut-off for accounts: Sat 19 Dec, 10 PM.
+- The `NOT_READY` from the local check tool only means some files (manifest, SQL, Worker) have no unit test.
+
+---
+
 ## 18 Dec — `feat/recovery-code`: forgotten password no longer loses data (Claude)
 
 **Branch:** `feat/recovery-code`, on top of `feat/privacy`. It contains all the account work, so reviewing and merging this one is enough.
@@ -37,7 +79,6 @@ Sign up > save the code > finish setup > log out > Forgot password > emailed cod
 - The policy says our Worker saves nothing. Keep that true, or change the text.
 
 ### Left
-- A contact email in the policy.
 - Phone test: Privacy > Clear this phone returns to onboarding, and no old reminder fires.
 
 ---
