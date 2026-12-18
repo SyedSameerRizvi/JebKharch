@@ -28,13 +28,13 @@ If a decision changes, update it **here** in the same PR.
 
 1. **Three modules:** Advisor Bot, Reminders, Categories.
 2. **Nothing is automated.** The app never creates reminders, categories or expenses by itself. No reading SMS, email, or other apps. Everything is typed in by the user.
-3. **Privacy is priority #1** (changed 19 Dec). SQLite on the phone is the main store and the app works fully without an account. An **optional** account (Supabase) stores one backup that is **encrypted on the phone**, so the team cannot read it. No analytics, no crash reporting that sends data.
+3. **Privacy is priority #1** (changed 18 Dec). SQLite on the phone is the main store and the app works fully without an account. An **optional** account (Supabase) stores one backup that is **encrypted on the phone**, so the team cannot read it. No analytics, no crash reporting that sends data.
 4. **Categories = monthly costs.** A category is `name + monthly cost in PKR` (e.g. Netflix Rs 1,100, Bykea Rs 4,000 estimated). No per-transaction logging in v1.
 5. **The bot reads categories from the database**, so the user never re-types their expenses in chat.
 6. **Reminders are user-made**: title + due date/time (e.g. "OS assignment, 20 Dec 11:59 PM"). As the date gets close, a local notification pops up.
 7. **Bot tone:** Gen Z slang, greets and talks in that style.
 8. **The bot is the hero** (council verdict, 16 Dec). Categories and Reminders exist to feed it. Spend about half the build hours on the bot's prompt, persona and chat UI; the other screens can be plain.
-9. **The bot sees kharcha only, never reminders** (changed 19 Dec; the Reminders tab and its notifications stay). Notifications are fully local: scheduled on-device with fixed text, no LLM call. If the user asks the bot to remind them, it points to the Reminders tab and never claims it set one.
+9. **The bot sees kharcha only, never reminders** (changed 18 Dec; the Reminders tab and its notifications stay). Notifications are fully local: scheduled on-device with fixed text, no LLM call. If the user asks the bot to remind them, it points to the Reminders tab and never claims it set one.
 10. **Honest privacy pitch:** "Your data lives on your phone. Want a backup? Sign up, and it's locked with your password, so even we can't read it. The bot gets only your budget and your recent messages to answer you." Never claim "nothing leaves the phone" or "nobody sees your kharcha": online bot messages go to our Worker and Groq.
 11. **Positioning vs Batwa** (council verdict, 16 Dec). [Batwa](https://play.google.com/store/apps/details?id=com.batwa.app) is an existing Pakistani app that auto-reads bank SMS/PDFs on-device to show past spending. Line: **"Batwa tells you where your money went. JebKharch tells you how to make it last."** We look forward (allowance, fixed costs, deadlines, Rs/day), Batwa looks backward. Privacy is *not* our differentiator (Batwa is on-device too). Never build features that look like Batwa-lite.
 12. **Code does the math, the LLM only phrases it.** Every rupee figure (totals, free money, daily limit, % of allowance) is computed in Dart and sent in the snapshot. The system prompt forbids the model from calculating or inventing numbers; it may only quote snapshot values. A wrong number on stage ends the pitch.
@@ -134,9 +134,9 @@ Money is always **integer rupees**. Never use `double` for money.
 
 - The proxy adds the system prompt (persona + rules: Gen Z Roman Urdu/English, short replies, concrete rupee numbers, no investment advice, no judging) and returns `{ "reply": "..." }`.
 - **Offline / error / timeout (8 s):** reply from `lib/bot/fallback.dart` (canned slang tips computed from the snapshot). The demo must never show a stack trace or spinner forever.
-- **Conversation history** (changed 19 Dec, bot teammate): chats are saved in SQLite; the user can reopen, continue or delete them. Only the last 10 messages go to the bot. Add the chat tables to the encrypted backup (`exportData` / `importData` in `lib/db/database.dart`).
+- **Conversation history** (changed 18 Dec, bot teammate): chats are saved in SQLite; the user can reopen, continue or delete them. Only the last 10 messages go to the bot. Add the chat tables to the encrypted backup (`exportData` / `importData` in `lib/db/database.dart`).
 - **Real advice, not just roasts.** Computed in Dart, never by the model (section 3, item 12). The snapshot also carries `free = allowance - total` and `daily_limit = free / days left in the month` (integer PKR, floor). The bot uses it: "survive till month-end: Rs 650/day max".
-- **No deadlines in the bot** (changed 19 Dec): remove `upcoming` from the snapshot, fallback, chat screen, Worker, prompt and tests.
+- **No deadlines in the bot** (changed 18 Dec): remove `upcoming` from the snapshot, fallback, chat screen, Worker, prompt and tests.
 - **Slang QA:** by Friday night, run 30+ test prompts through the proxy. Reject replies that use Hindi-only words ("dhanyavaad", "aavashyak", "kripya"; Urdu/Karachi words like "shukriya", "zaroorat" are what we want), are rude about the user, give investment advice, or claim to have set a reminder. Fix the system prompt until they pass.
 
 ### 7.4 Account and backup (optional)
@@ -225,7 +225,7 @@ Prepared answer to "why type it when Batwa reads SMS?": students' money is mostl
 3. Bot greets in slang with the real numbers. Ask "Spotify rakhun ya chor dun?" and get an answer that uses the user's own categories.
 4. Add reminder "OS assignment" with the hidden 1-minute lead time; lock the phone; **notification pops up on stage**.
 5. Privacy line (section 3, item 10), showing the "Wanna save all this?" card.
-6. No airplane-mode step (dropped 19 Dec). The offline replies stay as a safety net for bad Wi-Fi.
+6. No airplane-mode step (dropped 18 Dec). The offline replies stay as a safety net for bad Wi-Fi.
 7. If anything fails live, play the backup video recorded Saturday night.
 
 ## 15. Out of scope (do not build)

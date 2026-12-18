@@ -4,9 +4,9 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 
 ---
 
-## 19 Dec — `feat/accounts`: optional login and encrypted backup (Claude)
+## 18 Dec — `feat/accounts`: optional login and encrypted backup (Claude)
 
-**Branch:** `feat/accounts`, on top of `docs/plan-v2`. The Supabase project is live, but **real emails and a phone are untested**, so don't merge before the steps under "Left" pass.
+**Branch:** `feat/accounts`, on top of `docs/plan-v2`. The Supabase project is live, and sign-up by emailed code and backup work on the emulator, but **restore, password reset and a real phone are untested**, so don't merge before the steps under "Left" pass.
 
 ### Done
 - Sign up, email code verification, log in, forgot password, back up, restore, log out, delete account. Entry points: account icon and "Wanna save all this?" card on Home, "Log in" link in onboarding. All hidden when the build has no Supabase config.
@@ -15,7 +15,7 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 - `supabase/migrations/`: `backups` table, row-level security, `delete_account()`.
 - Android auto-backup is off, so data leaves the phone only through our backup.
 - New packages: `supabase_flutter`, `cryptography`; dev only: `sqflite_common_ffi` (runs the real database code in tests).
-- `flutter analyze` clean, `flutter test` 64/64, debug APK builds.
+- `flutter analyze` clean, `flutter test` 65/65, debug APK builds.
 
 ### Known limits
 - A reset password cannot open the old backup. The screens say so.
@@ -35,7 +35,7 @@ Sign up > enter the emailed code > Home card disappears and Account shows "Last 
 
 ---
 
-## 19 Dec — New scope: optional accounts, encrypted backup, chat history (Claude)
+## 18 Dec — New scope: optional accounts, encrypted backup, chat history (Claude)
 
 **Branch:** `docs/plan-v2`. Docs only. `AGENTS.md` is updated; it wins over older entries below.
 
