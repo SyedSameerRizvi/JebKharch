@@ -11,6 +11,8 @@ A judge asked for an app that works at a URL: **https://jugaar-app.jebkharch-bot
 - Passwords give the same keys in both, so one account and backup should work on phone and web.
 - Public pages and the pitch notes no longer name Batwa (user's choice): "Other apps tell you where your money went. Jugaar tells you how to make it last."
 - Wide screens get an animated scene around the app (`web_app/web/page.css`, `page.js`): money falls into a denim footer, Jebby's eyes follow the pointer, a click throws coins. The footer has the builders' LinkedIn links, also on the download page. Phones show only the app, with the names while it loads. Don't set a font size on `html`: Flutter scales the app's text with it.
+- The download page (`site/`) has the same design: the phones stand in a denim pocket with the install steps. `page.js` is the same file in both folders: change both.
+- The privacy page lost its "Technical logs" part at the user's request. The APKs on the download page (1.1.0+2) are older and still show it.
 - Limits: reminders ring only while the page is open; data is lost if the user clears the browser's data without a backup; Jebby answers 20 messages a minute per internet connection, so people on one Wi-Fi share that (after that the offline replies answer).
 - Checked live on desktop, phone size and the iPhone browser engine (WebKit): welcome, setup, reload keeps data, kharcha, AI replies, wrong login. The reminder alert was checked on desktop only. **Not checked:** real phones, and a real sign-up, backup and restore on the web.
 

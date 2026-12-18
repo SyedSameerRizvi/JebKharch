@@ -1,3 +1,4 @@
+// Same file in web_app/web and site/public: change both.
 // The scene around the app on wide screens: money falls into the footer pocket,
 // and Jebby watches the pointer. Nothing here touches the app or its data.
 (() => {
@@ -8,7 +9,7 @@
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const mouse = { x: -999, y: -999 };
   const burst = [];
-  let w, h, text, last = 0, drops = [];
+  let w, h, texts, last = 0, drops = [];
 
   const drop = (y) => ({
     x: Math.random() * w, y, vx: 0, vy: 26 + Math.random() * 44,
@@ -17,12 +18,12 @@
   });
 
   function resize() {
+    const sameWidth = w === innerWidth; // a phone hiding its address bar
     const ratio = Math.min(devicePixelRatio || 1, 2);
     w = innerWidth; h = innerHeight;
     canvas.width = w * ratio; canvas.height = h * ratio;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    text = document.querySelector("header").getBoundingClientRect();
-    drops = Array.from({ length: Math.round((w * h) / 34000) }, () => drop(Math.random() * h));
+    if (!sameWidth) drops = Array.from({ length: Math.round((w * h) / 34000) }, () => drop(Math.random() * h));
     draw();
   }
 
@@ -31,7 +32,8 @@
     ctx.translate(d.x, d.y);
     ctx.rotate(d.note ? d.tilt : 0.2);
     // Fade out behind the words, so they stay easy to read.
-    const gap = Math.hypot(Math.max(text.left - d.x, 0, d.x - text.right), Math.max(text.top - d.y, 0, d.y - text.bottom));
+    const gap = Math.min(...texts.map((r) =>
+      Math.hypot(Math.max(r.left - d.x, 0, d.x - r.right), Math.max(r.top - d.y, 0, d.y - r.bottom))));
     ctx.globalAlpha = d.alpha * Math.min(0.15 + gap / 90, 1);
     ctx.lineWidth = 2;
     const flip = Math.cos(d.turn); // turning in the air
@@ -50,6 +52,7 @@
 
   function draw() {
     ctx.clearRect(0, 0, w, h);
+    texts = [...document.querySelectorAll("header, .quiet")].map((e) => e.getBoundingClientRect()); // they scroll
     drops.forEach(paint);
     burst.forEach(paint);
   }
