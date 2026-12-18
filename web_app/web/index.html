@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <title>Jugaar: make your pocket money last</title>
+  <meta name="description" content="A month-end survival coach for university students in Pakistan.">
+  <meta name="theme-color" content="#17181C">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Jugaar">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="page.css">
+</head>
+<body>
+  <header>
+    <h1>Jugaar</h1>
+    <p class="lead">Batwa tells you where your money went. Jugaar tells you how to make it last.</p>
+    <p>A month-end survival coach for university students in Pakistan. This is the full app: set an allowance, add a few costs, then ask Jebby what to cut.</p>
+    <p class="small">Your data is saved in this browser. Reminders ring while this page is open. <a href="https://jugaar.jebkharch-bot.workers.dev">Get the Android app</a></p>
+  </header>
+  <div id="app"></div>
+  <div id="loading" role="status" aria-label="Loading Jugaar">
+    <svg viewBox="0 0 64 64" width="120" aria-hidden="true">
+      <path d="M8 8h48v36L32 58 8 44z" fill="#9DBEF5"/><path d="M6 6h52v12H6z" fill="#6F97DB"/>
+      <path d="M9 12h46" stroke="#FFB35C" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <path d="M24 27v7M40 27v7M25 42q7 6 14 0" stroke="#15203A" stroke-width="4" stroke-linecap="round" fill="none"/>
+    </svg>
+    <p>Jeb khul rahi hai…</p>
+  </div>
+  <div id="banner" role="alert" hidden><div><b></b><span></span></div><button aria-label="Close">✕</button></div>
+  <noscript>Jugaar needs JavaScript to run.</noscript>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

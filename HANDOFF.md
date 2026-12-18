@@ -2,6 +2,18 @@
 
 Newest entry on top. Every big update lands here (and in the branch's last commit message).
 
+## 19 Dec — Jugaar runs in a browser (Claude)
+
+A judge asked for an app that works at a URL: **https://jugaar-app.jebkharch-bot.workers.dev**
+
+- New folder `web_app/`. It builds from the phone app's `lib/`, so there is one app to maintain. **No file of the phone app, the APKs, the bot Worker or the download page changed.** How it works: `web_app/README.md`.
+- After changing `lib/`, run `node tool/build.mjs` and `wrangler deploy` in `web_app/`, or the website stays old.
+- Passwords give the same keys in both, so one account and backup should work on phone and web.
+- Limits: reminders ring only while the page is open; data is lost if the user clears the browser's data without a backup; Jebby answers 20 messages a minute per internet connection, so people on one Wi-Fi share that (after that the offline replies answer).
+- Checked live on desktop, phone size and the iPhone browser engine (WebKit): welcome, setup, reload keeps data, kharcha, AI replies, wrong login. The reminder alert was checked on desktop only. **Not checked:** real phones, and a real sign-up, backup and restore on the web.
+
+---
+
 ## 18 Dec, midnight — Version 1.1.0 is on the public page (Claude)
 
 - https://jugaar.jebkharch-bot.workers.dev now has version **1.1.0 (build 2)**: welcome animation, Unbounded/Onest, no waving hands, no long dashes from Jebby. Page fonts and screenshots match.

@@ -1,0 +1,14 @@
+# The web app: https://jugaar-app.jebkharch-bot.workers.dev (see README.md).
+# Secret, never in git: APP_TOKEN, the same value as the bot Worker's.
+name = "jugaar-app"
+main = "server.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./build/web"
+binding = "ASSETS"
+run_worker_first = ["/chat", "/fonts/*"]
+
+[[services]]
+binding = "BOT"
+service = "jebkharch-bot"

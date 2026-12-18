@@ -15,7 +15,7 @@ If a decision changes, update it **here** in the same PR.
 - **Event:** hackathon, **Thu 17 Dec 2026 10:00 PM → Sun 20 Dec 2026 10:00 PM (PKT)**. 72 hours.
 - **Goal:** impress the judges with a polished, working demo. Not a store launch.
 - **Users:** university students in Karachi / Pakistan.
-- **Platform:** Android first (Flutter, so iOS is possible later; not in scope).
+- **Platform:** Android first (Flutter, so iOS is possible later; not in scope). **Also a website since 19 Dec**, because a judge asked for an app that works at a URL: `web_app/`, built from the same `lib/` (read `web_app/README.md`).
 
 ## 2. Team and roles
 
