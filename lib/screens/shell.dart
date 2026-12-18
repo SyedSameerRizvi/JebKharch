@@ -38,10 +38,26 @@ class Shell extends ConsumerWidget {
         selectedIndex: tab,
         onDestinationSelected: ref.read(tabProvider.notifier).select,
         destinations: const [
-          NavigationDestination(icon: Text('🏠'), label: 'Home', tooltip: 'Home tab'),
-          NavigationDestination(icon: Text('💸'), label: 'Kharcha', tooltip: 'Kharcha tab: monthly costs'),
-          NavigationDestination(icon: Text('⏰'), label: 'Reminders', tooltip: 'Reminders tab: deadlines'),
-          NavigationDestination(icon: Text('🤖'), label: 'Bot', tooltip: 'Bot tab: advisor chat'),
+          NavigationDestination(
+            icon: Icon(Icons.home_rounded),
+            label: 'Home',
+            tooltip: 'Home tab',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.account_balance_wallet_rounded),
+            label: 'Kharcha',
+            tooltip: 'Kharcha tab: monthly costs',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.notifications_none_rounded),
+            label: 'Reminders',
+            tooltip: 'Reminders tab: deadlines',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.chat_bubble_outline_rounded),
+            label: 'Bot',
+            tooltip: 'Bot tab: advisor chat',
+          ),
         ],
       ),
     );
