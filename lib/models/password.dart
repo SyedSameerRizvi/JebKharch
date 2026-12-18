@@ -2,18 +2,12 @@
 /// guessing. Checked in the app only: the server never sees the password.
 const minPassword = 10;
 
-typedef PasswordRule = ({String label, bool Function(String) ok});
-
-final List<PasswordRule> passwordRules = [
-  (label: '$minPassword+ characters', ok: (p) => p.length >= minPassword),
-  (label: 'A capital letter (A-Z)', ok: RegExp(r'[A-Z]').hasMatch),
-  (label: 'A small letter (a-z)', ok: RegExp(r'[a-z]').hasMatch),
-  (label: 'A number (0-9)', ok: RegExp(r'[0-9]').hasMatch),
-  (
-    label: 'A special character (!@#\$...)',
-    ok: RegExp(r'[^A-Za-z0-9\s]').hasMatch,
-  ),
-];
+final _needs = {
+  'a capital letter': RegExp(r'[A-Z]'),
+  'a small letter': RegExp(r'[a-z]'),
+  'a number': RegExp(r'[0-9]'),
+  'a special character like ! @ #': RegExp(r'[^A-Za-z0-9\s]'),
+};
 
 const _lookalikes = {
   '@': 'a',
@@ -43,10 +37,21 @@ bool isGuessable(String password, String email) {
       (name.length >= 4 && lower.contains(name));
 }
 
+/// Null when strong, else everything that is still missing, in one message.
 String? validateNewPassword(String? value, {String email = ''}) {
   final p = value ?? '';
-  for (final rule in passwordRules) {
-    if (!rule.ok(p)) return 'Missing: ${rule.label}';
+  final short = minPassword - p.length;
+  final missing = [
+    if (p.isEmpty)
+      'at least $minPassword characters'
+    else if (short > 0)
+      '$short more character${short == 1 ? '' : 's'}',
+    for (final MapEntry(:key, :value) in _needs.entries)
+      if (!value.hasMatch(p)) key,
+  ];
+  if (missing.isNotEmpty) {
+    final last = missing.removeLast();
+    return 'Add ${missing.isEmpty ? last : '${missing.join(', ')} and $last'}.';
   }
   if (isGuessable(p, email)) {
     return 'Too easy to guess. No common words, 1234 or your email name.';

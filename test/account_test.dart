@@ -201,6 +201,13 @@ void main() {
     ]) {
       expect(check(weak), isNotNull, reason: weak);
     }
+    expect(check('Chai#Garam7'), isNull);
+    expect(check('ChaiGaram77'), 'Add a special character like ! @ #.');
+    expect(
+      check('chai'),
+      'Add 6 more characters, a capital letter, a number and a special '
+      'character like ! @ #.',
+    );
     expect(check('Chai#Garam7Cup'), isNull);
     expect(check('Billi&Chhat_82'), isNull);
   });
@@ -348,11 +355,14 @@ void main() {
     await t.tap(find.byType(FilledButton));
     await t.pumpAndSettle();
     expect(find.text('Sahi email likho'), findsOneWidget);
-    expect(find.text('Missing: 10+ characters'), findsOneWidget);
-    await t.enterText(find.byKey(const ValueKey('password')), 'chai7');
-    await t.pump();
-    expect(find.text('✅ A number (0-9)'), findsOneWidget);
-    expect(find.text('⬜ A capital letter (A-Z)'), findsOneWidget);
+    await t.enterText(find.byKey(const ValueKey('password')), 'Chaigar7');
+    await t.ensureVisible(find.byType(FilledButton));
+    await t.tap(find.byType(FilledButton));
+    await t.pumpAndSettle();
+    expect(
+      find.text('Add 2 more characters and a special character like ! @ #.'),
+      findsOneWidget,
+    );
     expect(t.takeException(), isNull);
   });
 }

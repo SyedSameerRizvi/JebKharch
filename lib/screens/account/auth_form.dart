@@ -200,6 +200,7 @@ class _AuthFormState extends ConsumerState<AuthForm> {
                         : AutofillHints.newPassword,
                   ],
                   decoration: InputDecoration(
+                    errorMaxLines: 5,
                     labelText: _step == _Step.reset
                         ? 'New password'
                         : 'Password',
@@ -215,7 +216,6 @@ class _AuthFormState extends ConsumerState<AuthForm> {
                       ? (v) => (v ?? '').isEmpty ? 'Password likho' : null
                       : (v) => validateNewPassword(v, email: _email.text),
                 ),
-                if (_step != _Step.logIn) _PasswordChecklist(_password),
                 const SizedBox(height: 16),
               ],
               FilledButton(
@@ -235,29 +235,4 @@ class _AuthFormState extends ConsumerState<AuthForm> {
       ),
     );
   }
-}
-
-/// Ticks off each rule as the user types.
-class _PasswordChecklist extends StatelessWidget {
-  const _PasswordChecklist(this.password);
-  final TextEditingController password;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 8),
-    child: ValueListenableBuilder(
-      valueListenable: password,
-      builder: (context, value, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final rule in passwordRules)
-            Text(
-              '${rule.ok(value.text) ? '✅' : '⬜'} ${rule.label}',
-              semanticsLabel:
-                  '${rule.label}: ${rule.ok(value.text) ? 'done' : 'missing'}',
-            ),
-        ],
-      ),
-    ),
-  );
 }
