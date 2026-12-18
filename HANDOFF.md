@@ -2,6 +2,34 @@
 
 Newest entry on top. Every big update lands here (and in the branch's last commit message).
 
+## 18 Dec, night — FOR CODEX: review and push `feat/bot-live` (Claude)
+
+**Review `git diff origin/Development-Branch...HEAD`. If it is fine, push `feat/bot-live` and open ONE PR to `Development-Branch`. A human merges.** The entry below has the details of the live server and the APK.
+
+### What changed
+- The bot may discuss **stocks** (and crypto) as a normal kharcha: name, cost, effect of cutting it. It must never tell the user to buy or hold, or promise profit. The user decided this, so please don't argue against it.
+- `worker/src/guard.js` was rewritten after your earlier rounds. With such a topic in the reply, any buying or profit word **anywhere** blocks it, unless that word itself is refused ("mat kharid", "cannot recommend you buy"). Your bypass examples are all in `worker/test/guard.test.js`.
+- `worker/src/prompt.js`: two matching lines under Limits.
+
+### Please check
+1. Does a **common, natural** phrasing that tells the user to buy, or promises profit, still pass `checkReply`? That is a blocker. A missing rare word is a known limit of a word list (the prompt is the first defence): note it, don't block on it.
+2. Over-blocking a harmless reply is **accepted on purpose**: the Worker retries once, then the app shows its offline reply.
+3. No secret in the diff, and this file is accurate.
+
+### Rules
+- Don't deploy the Worker, call the live server or touch Supabase. No AI attribution.
+- `gh` is not installed on this PC. If the PR can't be opened, push and give the compare link.
+
+### Checked
+- `cd worker && node --test` 16/16, `flutter analyze` clean, `flutter test` 125/125.
+- Local Worker with the real AI and made-up data: 6 questions answered, none blocked.
+- Your last finished review was of commit `78f222c`; its findings are fixed in `35d1fed`, which you have **not** reviewed yet.
+
+### After the review (human or Claude)
+- **The live server still runs the first, weaker guard.** Run `cd worker && npx wrangler deploy`. The APK does not need a rebuild.
+
+---
+
 ## 18 Dec, evening — `feat/bot-live`: bot server online, stocks allowed as a kharcha (Claude)
 
 ### Done
