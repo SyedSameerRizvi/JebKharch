@@ -120,7 +120,14 @@ const pushesInvesting = (reply) =>
   INVEST_TOPIC.test(reply) && INVEST_PUSH.test(reply.replace(REFUSED, " "));
 
 // Bold marks are only styling: drop them instead of throwing the reply away.
-export const tidyReply = (reply) => String(reply).replace(/\*\*|__/g, "").trim();
+// Dashes between words become commas: models keep using them whatever the prompt says.
+export const tidyReply = (reply) =>
+  String(reply)
+    .replace(/\*\*|__/g, "")
+    .replace(/(\d)\s*[\u2012-\u2015]\s*(?=\d)/g, "$1-") // 2 to 3 days
+    .replace(/\s*[\u2012-\u2015]+\s*|\s+-{1,3}\s+(?!\d)/g, ", ")
+    .replace(/([.,!?:;\u2026])\s*,\s/g, "$1 ")
+    .replace(/^[\s,]+|[\s,]+$/g, "");
 
 // Returns null if the reply is safe to show, else a short reason code.
 export function checkReply(reply, snap, texts = []) {

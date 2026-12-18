@@ -9,6 +9,7 @@ Local commit on `feat/pocket-ui`, not pushed, not on the public download page ye
 - Headings and big numbers: **Unbounded**. Everything else: **Onest** (both open licence, files in `assets/fonts/`). The user picked them from rendered options; Baloo and Figtree are gone from the app.
 - Unbounded is very wide: titles use about 3/4 of the old sizes in `lib/theme.dart`. Check 360 dp before making anything bigger.
 - Removed every 👋, and the 📩 on the login form.
+- Jebby no longer uses long dashes: a rule in the prompt, and `tidyReply` in `worker/src/guard.js` turns any that slip through into commas. **Deployed.** Replies saved before this keep theirs.
 - `site/` still uses the old fonts and screenshots; change them together with the next APK.
 
 ---

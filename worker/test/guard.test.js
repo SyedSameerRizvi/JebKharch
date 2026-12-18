@@ -316,3 +316,14 @@ test("one-time costs are marked as spent, never as something to drop", () => {
   assert.equal("essential" in data.categories[0], false);
   assert.equal("daily_limit_if_dropped" in data.categories[0], false);
 });
+
+test("dashes between words become commas, number ranges stay", () => {
+  for (const [from, to] of [
+    ["Nahi bhai\u2014paisay gaye.", "Nahi bhai, paisay gaye."],
+    ["Uff! \u2014 chill kar", "Uff! chill kar"],
+    ["Theek hai - ab lock in", "Theek hai, ab lock in"],
+    ["2\u20133 din ruk ja", "2-3 din ruk ja"],
+    ["month-end tak Rs 1,500", "month-end tak Rs 1,500"],
+    ["\u2014 bet \u2014", "bet"],
+  ]) assert.equal(tidyReply(from), to);
+});
