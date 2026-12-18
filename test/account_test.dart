@@ -292,6 +292,22 @@ void main() {
     await expectLater(db.importData({'v': 2}), throwsFormatException);
   });
 
+  testWidgets('backup card shows when logged out and not dismissed', (t) async {
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          cloudProvider.overrideWithValue(cloud),
+          backupCardHiddenProvider.overrideWith((ref) async => false),
+        ],
+        child: MaterialApp(
+          home: Scaffold(body: ListView(children: const [BackupCard()])),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Wanna save all this?'), findsOneWidget);
+  });
+
   testWidgets('form validates, and fits 360 dp at 2x font', (t) async {
     t.view.physicalSize = const Size(360, 740);
     t.view.devicePixelRatio = 1;
