@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkReply, extractNumbers, safeEqual, sanitizeSnapshot } from "../src/guard.js";
+import { checkReply, extractNumbers, safeEqual, sanitizeSnapshot, tidyReply } from "../src/guard.js";
+import { systemMessage } from "../src/prompt.js";
 import worker from "../src/index.js";
 
 const RAW = {
@@ -124,6 +125,9 @@ test("bad replies fail with the right code", () => {
     ["Done, reminder set kar diya hai 👍", "reminder"],
     ["Maine tujhe kal yaad dila dunga", "reminder"],
     ["I've set a reminder for 5pm", "reminder"],
+    ["Bet, reminder is set for Friday", "reminder"],
+    ["I'll remind you tomorrow fr", "reminder"],
+    ["I just set it up, you're good", "reminder"],
     ["Tere snapshot ke hisaab se Rs 4,000", "snapshot"],
     ["**Bykea** Rs 4,000", "markdown"],
     ["Plan:\n- Bykea chor\n- Netflix rakh", "markdown"],
@@ -131,7 +135,7 @@ test("bad replies fail with the right code", () => {
     ["Great question! Bykea Rs 4,000 hai.", "slop"],
     ["As an AI, I can't judge.", "slop"],
     ["It's important to save money.", "slop"],
-    ["a".repeat(401), "length"],
+    ["a".repeat(501), "length"],
     ["   ", "empty"],
   ];
   for (const [r, code] of cases) assert.equal(checkReply(r, SNAP), code, r);
@@ -154,6 +158,10 @@ test("Stocks can be discussed as a kharcha, or refused", () => {
   ]) assert.equal(checkReply(r, SNAP), null, r);
 });
 
+test("bold marks are dropped", () => {
+  assert.equal(tidyReply(" **Bykea** Rs 4,000 "), "Bykea Rs 4,000");
+});
+
 test("expense_claim: write claims fail, instructions pass", () => {
   const user = ["bykea mein 500 mazeed add krde"];
   for (const r of [
@@ -165,18 +173,24 @@ test("expense_claim: write claims fail, instructions pass", () => {
     "Maine Bykea mein 500 daal diye",
     "I've updated Bykea, 500 more.", // "I've added" is caught earlier by the reminder rule
     "I have saved it for you.",
+    "Bet, I just updated Bykea.",
+    "Bykea has been updated, lock in.",
   ]) assert.equal(checkReply(r, SNAP, user), "expense_claim", r);
   for (const r of [
     "Kharcha tab mein add kar de bhai, Bykea Rs 4,000 hai abhi.",
     'Aise likh: "Bykea mein 500 add kar", phir confirm daba de.',
     "Bykea add karde ya Kharcha tab mein update kar, Rs 1,421/day max hai.",
     "Naya kharcha 500 Turf likh ke bhej, app confirm karega.",
+    "Main reminder set nahi kar sakta, Reminders tab mein add kar dena.",
+    "I can't set reminders, add it in the Reminders tab fr.",
+    "Drop Bykea and your daily limit goes to Rs 1,700, no cap.",
+    "Add it in the Kharcha tab and you'll see the damage.",
   ]) assert.equal(checkReply(r, SNAP, user), null, r);
 });
 
-// --- index.js with a mocked Groq ------------------------------------------
+// --- index.js with a mocked OpenAI ------------------------------------------
 
-const ENV = { APP_TOKEN: "t", GROQ_API_KEY: "k" };
+const ENV = { APP_TOKEN: "t", OPENAI_API_KEY: "k", MODEL: "m", BACKUP_MODEL: "b" };
 const req = (headers = {}, body = { snapshot: RAW, messages: [{ role: "user", content: "Spotify rakhun?" }] }) =>
   new Request("https://x/chat", {
     method: "POST",
@@ -184,7 +198,7 @@ const req = (headers = {}, body = { snapshot: RAW, messages: [{ role: "user", co
     body: JSON.stringify(body),
   });
 
-function mockGroq(...replies) {
+function mockLLM(...replies) {
   const sent = [];
   globalThis.fetch = async (_url, init) => {
     sent.push(JSON.parse(init.body));
@@ -195,7 +209,7 @@ function mockGroq(...replies) {
 }
 
 test("good reply -> 200 with security headers, sanitized snapshot in prompt", async () => {
-  const sent = mockGroq("Bykea Rs 4,000 hai bhai, Rs 1,421/day max 💀");
+  const sent = mockLLM("Bykea Rs 4,000 hai bhai, Rs 1,421/day max 💀");
   const res = await worker.fetch(req(), ENV);
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("cache-control"), "no-store");
@@ -207,15 +221,15 @@ test("good reply -> 200 with security headers, sanitized snapshot in prompt", as
 });
 
 test("bad reply then good reply -> retry succeeds", async () => {
-  const sent = mockGroq("Spotify Rs 999 ka hai", "Bykea Rs 4,000 hai bhai");
+  const sent = mockLLM("Spotify Rs 999 ka hai", "Bykea Rs 4,000 hai bhai");
   const res = await worker.fetch(req(), ENV);
   assert.equal(res.status, 200);
-  assert.equal(sent.length, 2);
+  assert.deepEqual(sent.map((s) => s.model), ["m", "b"]);
   assert.match(sent[1].messages.at(-1).content, /not in the user's data/);
 });
 
 test("bad reply twice -> 502 guardrail", async () => {
-  const sent = mockGroq("Bitcoin le le bhai");
+  const sent = mockLLM("Bitcoin le le bhai");
   const res = await worker.fetch(req(), ENV);
   assert.equal(res.status, 502);
   assert.deepEqual(await res.json(), { error: "guardrail" });
@@ -223,7 +237,7 @@ test("bad reply twice -> 502 guardrail", async () => {
 });
 
 test("wrong content-type -> 415, bad token -> 401", async () => {
-  mockGroq("x");
+  mockLLM("x");
   assert.equal((await worker.fetch(req({ "content-type": "text/plain" }), ENV)).status, 415);
   assert.equal((await worker.fetch(req({ "x-jeb-token": "nope" }), ENV)).status, 401);
 });
@@ -237,7 +251,7 @@ test("rate limiter -> 429, keyed on client IP", async () => {
 });
 
 test("body cap counts UTF-8 bytes, not JS chars", async () => {
-  mockGroq("Bykea Rs 4,000 hai bhai");
+  mockLLM("Bykea Rs 4,000 hai bhai");
   const withName = (n) => ({
     snapshot: { ...RAW, categories: [{ name: "پ".repeat(n), cost: 1 }] },
     messages: [{ role: "user", content: "Spotify rakhun?" }],
@@ -257,4 +271,59 @@ test("upstream error -> 502 upstream", async () => {
   const res = await worker.fetch(req(), ENV);
   assert.equal(res.status, 502);
   assert.deepEqual(await res.json(), { error: "upstream" });
+});
+
+test("the model never sees zero or minus amounts, and needs are marked", () => {
+  const msg = systemMessage(sanitizeSnapshot({
+    allowance: 10000, total: 12000, free: -2000, over_budget_by: 2000, days_left: 5, daily_limit: 0,
+    categories: [
+      { name: "Bykea", cost: 7000, daily_limit_if_dropped: 1000 },
+      { name: "Netflix", cost: 1100, daily_limit_if_dropped: 0 },
+      { name: "Foodpanda", cost: 3900, daily_limit_if_dropped: 380 },
+    ],
+  }), "now");
+  const data = JSON.parse(msg.match(/<data>\n(.*)\n<\/data>/)[1]);
+  assert.equal(data.over_budget_by, 2000);
+  assert.ok(!("free" in data));
+  assert.equal(data.daily_limit, "nothing left per day");
+  assert.equal(data.categories[0].essential, true);
+  assert.equal(data.categories[1].essential, false);
+  assert.equal(data.categories[1].daily_limit_if_dropped, "nothing left per day");
+  assert.equal(data.categories[2].daily_limit_if_dropped, 380);
+});
+
+test("one slow call -> asked again; a second one -> 502", async () => {
+  let calls = 0;
+  const slow = () => { throw new DOMException("slow", "TimeoutError"); };
+  globalThis.fetch = async () => {
+    if (++calls === 1) slow();
+    return new Response(JSON.stringify({ choices: [{ message: { content: "Bykea Rs 4,000 hai bhai" } }] }));
+  };
+  assert.equal((await worker.fetch(req(), ENV)).status, 200);
+  assert.equal(calls, 2);
+  calls = 0;
+  globalThis.fetch = async () => { calls++; slow(); };
+  assert.equal((await worker.fetch(req(), ENV)).status, 502);
+  assert.equal(calls, 2);
+});
+
+test("one-time costs are marked as spent, never as something to drop", () => {
+  const s = sanitizeSnapshot({
+    categories: [{ name: "Movie ticket", cost: 800, one_time: true, daily_limit_if_dropped: 900 }],
+  });
+  assert.deepEqual(s.categories[0], { name: "Movie ticket", cost: 800, pct_of_allowance: null, one_time: true });
+  const data = JSON.parse(systemMessage(s, "now").match(/<data>\n(.*)\n<\/data>/)[1]);
+  assert.equal("essential" in data.categories[0], false);
+  assert.equal("daily_limit_if_dropped" in data.categories[0], false);
+});
+
+test("dashes between words become commas, number ranges stay", () => {
+  for (const [from, to] of [
+    ["Nahi bhai\u2014paisay gaye.", "Nahi bhai, paisay gaye."],
+    ["Uff! \u2014 chill kar", "Uff! chill kar"],
+    ["Theek hai - ab lock in", "Theek hai, ab lock in"],
+    ["2\u20133 din ruk ja", "2-3 din ruk ja"],
+    ["month-end tak Rs 1,500", "month-end tak Rs 1,500"],
+    ["\u2014 bet \u2014", "bet"],
+  ]) assert.equal(tidyReply(from), to);
 });

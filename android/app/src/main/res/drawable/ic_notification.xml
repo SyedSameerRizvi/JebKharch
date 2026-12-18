@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- White silhouette: Android only uses the shape. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="342" android:viewportHeight="342">
+    <group android:translateY="47">
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M8,8L334,8L327,168C326,190 315,200 295,208L171,246L47,208C27,200 16,190 15,168ZM122,95.5A7.5,7.5 0 0 1 137,95.5L137,110.5A7.5,7.5 0 0 1 122,110.5ZM205,95.5A7.5,7.5 0 0 1 220,95.5L220,110.5A7.5,7.5 0 0 1 205,110.5Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M11,2L331,2A9,9 0 0 1 340,11L340,37A9,9 0 0 1 331,46L11,46A9,9 0 0 1 2,37L2,11A9,9 0 0 1 11,2Z" />
+    </group>
+</vector>

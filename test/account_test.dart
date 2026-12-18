@@ -190,6 +190,55 @@ void main() {
   });
   tearDown(() async => (await db.db).close());
 
+  test(
+    'a version 3 database keeps its costs; one-time survives a backup',
+    () async {
+      final path = '${await getDatabasesPath()}/jebkharch.db';
+      await (await db.db).close();
+      await deleteDatabase(path);
+      final old = await openDatabase(
+        path,
+        version: 3,
+        onCreate: (d, _) async {
+          await d.execute(
+            'CREATE TABLE categories (id INTEGER PRIMARY KEY AUTOINCREMENT, '
+            'name TEXT NOT NULL, monthly_cost INTEGER NOT NULL, emoji TEXT, '
+            'created_at INTEGER NOT NULL)',
+          );
+          await d.insert('categories', {
+            'name': 'Netflix',
+            'monthly_cost': 1100,
+            'created_at': 0,
+          });
+          await d.execute(
+            'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+          );
+          await d.execute(
+            'CREATE TABLE reminders (id INTEGER PRIMARY KEY, due_at INTEGER)',
+          );
+          await d.execute('CREATE TABLE messages (id INTEGER PRIMARY KEY)');
+        },
+      );
+      await old.close();
+      db = AppDatabase();
+      expect((await db.categories()).single.once, false);
+      await db.insertCategory(
+        Category(
+          name: 'Movie ticket',
+          monthlyCost: 800,
+          once: true,
+          createdAt: DateTime(2026, 12, 18),
+        ),
+      );
+      await db.importData(await db.exportData());
+      expect((await db.categories()).map((c) => c.once), [false, true]);
+      // Leave a normal database for the next test.
+      await (await db.db).close();
+      await deleteDatabase(path);
+      db = AppDatabase();
+    },
+  );
+
   group('keys', () {
     test(
       'same input gives the same keys; email case does not matter',
@@ -549,12 +598,17 @@ void main() {
       await addData();
       final old = await db.exportData()
         ..remove('messages');
+      // Old backups also predate the one-time-cost flag.
+      for (final category in old['categories'] as List) {
+        (category as Map).remove('once');
+      }
       await db.insertMessages([
         (role: 'user', content: 'x', createdAt: DateTime(2026), local: false),
       ]);
       await db.importData(old);
       expect(await db.messages(), isEmpty);
       expect((await db.categories()).single.name, 'Netflix');
+      expect((await db.categories()).single.once, false);
     },
   );
 

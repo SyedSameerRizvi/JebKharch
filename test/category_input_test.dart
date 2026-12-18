@@ -50,7 +50,7 @@ void main() {
     await tester.enterText(field, '24000');
     await tap('Save');
     expect(find.textContaining('Rs 24,000 allowance'), findsOneWidget);
-    await tap('Add kharcha');
+    await tap('Jeb mein kharcha daalo');
     await tester.enterText(field.first, 'Netflix');
     await tester.enterText(field.at(1), '-500');
     await tap('Save');

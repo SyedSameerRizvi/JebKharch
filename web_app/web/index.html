@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <title>Jugaar: make your pocket money last</title>
+  <meta name="description" content="Your money should last as long as your month does. Know what you can spend today.">
+  <meta name="theme-color" content="#17181C">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Jugaar">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="page.css">
+</head>
+<body>
+  <canvas id="rain" aria-hidden="true"></canvas>
+  <header>
+    <h1 aria-label="Jugaar"><i>J</i><i>u</i><i>g</i><i>a</i><i>a</i><i>r</i></h1>
+    <p class="lead">Other apps tell you where your money went. Jugaar tells you how to make it last.</p>
+    <p>Your money should last as long as your month does. Know what you can spend today.</p>
+    <p class="small">Your data is saved in this browser. Reminders ring while this page is open.</p>
+  </header>
+  <div id="app"></div>
+  <aside>
+    <h2>Try this</h2>
+    <ol>
+      <li><b>Tap "Continue without an account"</b><span>Then type your monthly allowance.</span></li>
+      <li><b>Add Bykea and Netflix</b><span>See what you can spend today.</span></li>
+      <li><b>Ask Jebby "Kya cut karun?"</b><span>The reply uses your own numbers.</span></li>
+    </ol>
+    <button id="jebby" aria-label="Jebby. Press for coins">
+      <svg viewBox="0 0 240 230" aria-hidden="true">
+        <path d="M18 34h204v132l-102 58L18 166z" fill="#6F97DB"/><path d="M14 34h200v130l-100 56L14 164z" fill="#9DBEF5"/>
+        <path d="M26 62v94l88 50 88-50V62" fill="none" stroke="#FFB35C" stroke-width="3" stroke-dasharray="9 6"/>
+        <path d="M6 8h220q6 0 6 6v32H4V14q0-6 2-6z" fill="#6F97DB"/><path d="M14 27h208" stroke="#FFB35C" stroke-width="3" stroke-dasharray="9 6"/>
+        <circle cx="18" cy="16" r="4" fill="#DE8A45"/><circle cx="218" cy="16" r="4" fill="#DE8A45"/>
+        <g id="eyes" fill="#15203A"><rect x="76" y="88" width="15" height="31" rx="7.500"/><rect x="138" y="88" width="15" height="31" rx="7.500"/></g>
+        <path d="M92 136q23 22 46 0" fill="none" stroke="#15203A" stroke-width="7" stroke-linecap="round"/>
+      </svg>
+    </button>
+  </aside>
+  <footer>
+    <div>
+      <span>Built by</span>
+      <a class="who" href="https://www.linkedin.com/in/syed-sameer-rizvi" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M20.4 2H3.6C2.7 2 2 2.7 2 3.6v16.8c0 .9.7 1.6 1.6 1.6h16.8c.9 0 1.6-.7 1.6-1.6V3.6c0-.9-.7-1.6-1.6-1.6zM8 19H5V9.5h3V19zM6.500 8.200a1.750 1.750 0 1 1 0-3.500 1.750 1.750 0 0 1 0 3.500zM19 19h-3v-4.700c0-1.100 0-2.500-1.600-2.500s-1.800 1.200-1.800 2.400V19h-3V9.500h2.900v1.300c.4-.8 1.400-1.600 2.900-1.600 3.100 0 3.600 2 3.600 4.600V19z"/></svg><span>Syed Sameer Rizvi</span></a>
+      <a class="who" href="https://www.linkedin.com/in/hanzala-rashid/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M20.4 2H3.6C2.7 2 2 2.7 2 3.6v16.8c0 .9.7 1.6 1.6 1.6h16.8c.9 0 1.6-.7 1.6-1.6V3.6c0-.9-.7-1.6-1.6-1.6zM8 19H5V9.5h3V19zM6.500 8.200a1.750 1.750 0 1 1 0-3.500 1.750 1.750 0 0 1 0 3.500zM19 19h-3v-4.700c0-1.100 0-2.500-1.600-2.500s-1.800 1.200-1.800 2.400V19h-3V9.500h2.900v1.300c.4-.8 1.400-1.600 2.900-1.600 3.100 0 3.600 2 3.600 4.600V19z"/></svg><span>Hanzala Rashid</span></a>
+    </div>
+    <a class="apk" href="https://jugaar.jebkharch-bot.workers.dev">Get the Android app</a>
+  </footer>
+  <div id="loading" role="status" aria-label="Loading Jugaar">
+    <svg viewBox="0 0 64 64" width="120" aria-hidden="true">
+      <path d="M8 8h48v36L32 58 8 44z" fill="#9DBEF5"/><path d="M6 6h52v12H6z" fill="#6F97DB"/>
+      <path d="M9 12h46" stroke="#FFB35C" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <path d="M24 27v7M40 27v7M25 42q7 6 14 0" stroke="#15203A" stroke-width="4" stroke-linecap="round" fill="none"/>
+    </svg>
+    <p>Jeb khul rahi hai…</p>
+    <p class="by">Built by Syed Sameer Rizvi and Hanzala Rashid</p>
+  </div>
+  <div id="banner" role="alert" hidden><div><b></b><span></span></div><button aria-label="Close">✕</button></div>
+  <noscript>Jugaar needs JavaScript to run.</noscript>
+  <script src="page.js" defer></script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

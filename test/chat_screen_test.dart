@@ -11,7 +11,11 @@ import 'package:jebkharch/models/reminder.dart';
 import 'package:jebkharch/providers/bot_provider.dart';
 import 'package:jebkharch/providers/reminders_provider.dart';
 import 'package:jebkharch/screens/chat/budget_summary.dart';
+import 'package:jebkharch/widgets/motion.dart';
 import 'package:jebkharch/screens/chat/chat_screen.dart';
+import 'package:jebkharch/screens/shell.dart';
+import 'package:jebkharch/providers/account_provider.dart';
+import 'package:jebkharch/providers/categories_provider.dart';
 import 'package:jebkharch/services/bot_service.dart';
 import 'package:jebkharch/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -137,6 +141,48 @@ Future<_SlowBot> _open(
 }
 
 void main() {
+  // '1' is an old yes to Groq: asked again.
+  for (final consent in ['openai', '1', null]) {
+    testWidgets('Home "Kya cut karun?" is asked and answered (consent: '
+        '$consent)', (t) async {
+      final bot = _SlowBot(url: 'https://bot.test');
+      final db = _Database(allowance: 2000);
+      if (consent != null) db.settings['bot_consent'] = consent;
+      await t.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            botServiceProvider.overrideWithValue(bot),
+            cloudProvider.overrideWithValue(null),
+            nicknameProvider.overrideWith((ref) async => null),
+          ],
+          child: MaterialApp(theme: appTheme, home: const Shell()),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.scrollUntilVisible(
+        find.text('Kya cut karun?'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.text('Kya cut karun?'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      if (consent != 'openai') {
+        expect(bot.questions, isEmpty); // nothing sent before the yes
+        await t.tap(find.text('Use AI'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 400));
+      }
+      expect(bot.questions, ['Kya cut karun?']);
+      bot.response.complete('Bykea kam kar, fr');
+      await t.pumpAndSettle();
+      expect(find.text('Bykea kam kar, fr').hitTestable(), findsOneWidget);
+      expect(bot.questions, hasLength(1));
+    });
+  }
+
   testWidgets('nothing is sent online before the user agrees', (t) async {
     final bot = await _open(t, url: 'https://bot.test');
     Future<void> ask(String q) async {
@@ -192,11 +238,11 @@ void main() {
     await tester.tap(find.text('Bykea rakhun ya chor dun?'));
     await tester.pump();
     expect(bot.questions, ['Bykea rakhun ya chor dun?']);
-    expect(find.text('Thinking…'), findsOneWidget);
+    expect(find.byType(WaitingDots), findsOneWidget);
     bot.response.complete('Answer');
     await tester.pumpAndSettle();
     expect(find.text('What about transport?'), findsOneWidget);
-    expect(find.text('Thinking…'), findsNothing);
+    expect(find.byType(WaitingDots), findsNothing);
   });
 
   testWidgets('daily limit is replaced by the shortfall or hidden when unset', (
@@ -526,14 +572,16 @@ void main() {
       expect(db.saved, isEmpty);
     });
 
-    test('the snapshot never carries reminders, even when the DB has them',
-        () async {
-      final db = _Database();
-      expect(await db.reminders(), isNotEmpty);
-      final json = (await loadSnapshot(db)).toJson();
-      expect(json.containsKey('upcoming'), isFalse);
-      expect(jsonEncode(json), isNot(contains('Ammi')));
-    });
+    test(
+      'the snapshot never carries reminders, even when the DB has them',
+      () async {
+        final db = _Database();
+        expect(await db.reminders(), isNotEmpty);
+        final json = (await loadSnapshot(db)).toJson();
+        expect(json.containsKey('upcoming'), isFalse);
+        expect(jsonEncode(json), isNot(contains('Ammi')));
+      },
+    );
   });
 
   group('Codex review fixes', () {

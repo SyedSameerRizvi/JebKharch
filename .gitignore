@@ -50,3 +50,7 @@ app.*.map.json
 # Agent worktrees (Claude subagents, Codex)
 .claude/worktrees/
 .codex-*/
+
+# Built APKs, copied into the download page before a deploy
+/site/public/*.apk
+/site/.wrangler/

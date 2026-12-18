@@ -5,6 +5,8 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 import '../../models/password.dart';
 import '../../providers/account_provider.dart';
 import '../../services/vault.dart' show looksLikeRecoveryCode;
+import '../../widgets/motion.dart';
+import '../../widgets/pocket.dart';
 
 enum _Step { signUp, logIn, verify, forgot, reset }
 
@@ -20,8 +22,11 @@ String? validateCode(String? v) =>
 
 /// Sign up, log in, verify email and reset password, as steps of one form.
 class AuthForm extends ConsumerStatefulWidget {
-  const AuthForm({super.key, this.logIn = false});
+  const AuthForm({super.key, this.logIn = false, this.pocketFrame});
   final bool logIn;
+
+  /// Put around the pocket, for an entrance of its own.
+  final Widget Function(Widget pocket)? pocketFrame;
 
   @override
   ConsumerState<AuthForm> createState() => _AuthFormState();
@@ -31,6 +36,7 @@ class _AuthFormState extends ConsumerState<AuthForm> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  late final _passwordFocus = FocusNode()..addListener(() => setState(() {}));
   final _code = TextEditingController();
   final _recovery = TextEditingController();
   late _Step _step = widget.logIn ? _Step.logIn : _Step.signUp;
@@ -39,6 +45,7 @@ class _AuthFormState extends ConsumerState<AuthForm> {
 
   @override
   void dispose() {
+    _passwordFocus.dispose();
     _email.dispose();
     _password.dispose();
     _code.dispose();
@@ -107,8 +114,11 @@ class _AuthFormState extends ConsumerState<AuthForm> {
     _step == _Step.reset
         ? await account.sendResetCode(_email.text)
         : await account.resendSignUpCode(_email.text);
-    if (mounted) _say('Naya code bhej diya 📩');
+    if (mounted) _say('Naya code bhej diya');
   });
+
+  /// Typing a hidden password: the pocket doesn't look.
+  bool get _hiding => _passwordFocus.hasFocus && !_show;
 
   @override
   Widget build(BuildContext context) {
@@ -121,12 +131,12 @@ class _AuthFormState extends ConsumerState<AuthForm> {
         'Sign up',
       ),
       _Step.logIn => (
-        'Welcome back 👋',
+        'Welcome back',
         'Log in to back up or restore your data.',
         'Log in',
       ),
       _Step.verify => (
-        'Check your email 📩',
+        'Check your email',
         'Enter the code we sent to ${_email.text.trim()}. Spam folder bhi '
             'dekh lo.',
         'Verify',
@@ -149,9 +159,13 @@ class _AuthFormState extends ConsumerState<AuthForm> {
     final asksPassword =
         _step == _Step.signUp || _step == _Step.logIn || _step == _Step.reset;
 
-    TextButton link(String text, VoidCallback onTap) =>
-        TextButton(onPressed: _busy ? null : onTap, child: Text(text));
+    Widget link(String text, VoidCallback onTap) => Rise(
+      5,
+      child: TextButton(onPressed: _busy ? null : onTap, child: Text(text)),
+    );
 
+    final pocket = Pocket(alive: true, shy: _hiding);
+    final still = MediaQuery.disableAnimationsOf(context);
     return Form(
       key: _form,
       child: AutofillGroup(
@@ -161,100 +175,158 @@ class _AuthFormState extends ConsumerState<AuthForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(title, style: Theme.of(context).textTheme.headlineSmall),
-              const SizedBox(height: 8),
-              Text(info),
-              const SizedBox(height: 16),
-              if (asksEmail) ...[
-                TextFormField(
-                  key: const ValueKey('email'),
-                  controller: _email,
-                  enabled: !_busy,
-                  keyboardType: TextInputType.emailAddress,
-                  autocorrect: false,
-                  autofillHints: const [AutofillHints.email],
-                  decoration: const InputDecoration(labelText: 'Email'),
-                  validator: validateEmail,
+              Center(
+                child: SizedBox(
+                  width: 128,
+                  child: widget.pocketFrame?.call(pocket) ?? pocket,
                 ),
-                const SizedBox(height: 12),
-              ],
-              if (asksCode) ...[
-                TextFormField(
-                  key: const ValueKey('code'),
-                  controller: _code,
-                  enabled: !_busy,
-                  keyboardType: TextInputType.number,
-                  autofillHints: const [AutofillHints.oneTimeCode],
-                  decoration: const InputDecoration(labelText: 'Code'),
-                  validator: validateCode,
-                ),
-                const SizedBox(height: 12),
-              ],
-              if (_step == _Step.reset) ...[
-                TextFormField(
-                  key: const ValueKey('recovery'),
-                  controller: _recovery,
-                  enabled: !_busy,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: const InputDecoration(
-                    labelText: 'Recovery code (optional)',
-                    hintText: 'XXXX-XXXX-XXXX-XXXX-XXXX',
-                    helperText: 'Without it, your old backup can\'t be opened.',
-                    helperMaxLines: 3,
-                    errorMaxLines: 3,
-                  ),
-                  validator: (v) =>
-                      (v ?? '').trim().isEmpty || looksLikeRecoveryCode(v!)
-                      ? null
-                      : 'The recovery code has 20 letters and numbers.',
-                ),
-                const SizedBox(height: 12),
-              ],
-              if (asksPassword) ...[
-                TextFormField(
-                  key: const ValueKey('password'),
-                  controller: _password,
-                  enabled: !_busy,
-                  obscureText: !_show,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  autofillHints: [
-                    _step == _Step.logIn
-                        ? AutofillHints.password
-                        : AutofillHints.newPassword,
-                  ],
-                  decoration: InputDecoration(
-                    errorMaxLines: 5,
-                    labelText: _step == _Step.reset
-                        ? 'New password'
-                        : 'Password',
-                    suffixIcon: IconButton(
-                      tooltip: _show ? 'Hide password' : 'Show password',
-                      icon: Icon(
-                        _show ? Icons.visibility_off : Icons.visibility,
-                      ),
-                      onPressed: () => setState(() => _show = !_show),
-                    ),
-                  ),
-                  validator: _step == _Step.logIn
-                      ? (v) => (v ?? '').isEmpty ? 'Password likho' : null
-                      : (v) => validateNewPassword(v, email: _email.text),
-                ),
-                const SizedBox(height: 16),
-              ],
-              FilledButton(
-                onPressed: _busy ? null : _submit,
-                child: Text(_busy ? 'Ek second…' : action),
               ),
-              if (asksCode) link('Send a new code', _resend),
-              if (_step == _Step.logIn)
-                link('Forgot password?', () => _go(_Step.forgot)),
-              if (_step == _Step.logIn)
-                link('New here? Sign up', () => _go(_Step.signUp))
-              else
-                link('Already have an account? Log in', () => _go(_Step.logIn)),
+              const SizedBox(height: 18),
+              // The steps grow into each other instead of jumping.
+              AnimatedSize(
+                duration: still
+                    ? Duration.zero
+                    : const Duration(milliseconds: 350),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                clipBehavior: Clip.none,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Rise(
+                      1,
+                      child: TweenAnimationBuilder<double>(
+                        key: ValueKey(_step),
+                        tween: Tween(begin: still ? 1 : 0, end: 1),
+                        duration: const Duration(milliseconds: 350),
+                        builder: (_, v, child) =>
+                            Opacity(opacity: v, child: child),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              style: Theme.of(context).textTheme.headlineSmall,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(info),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    if (asksEmail) ...[
+                      Rise(
+                        2,
+                        key: const ValueKey('email'),
+                        child: TextFormField(
+                          controller: _email,
+                          enabled: !_busy,
+                          keyboardType: TextInputType.emailAddress,
+                          autocorrect: false,
+                          autofillHints: const [AutofillHints.email],
+                          decoration: const InputDecoration(labelText: 'Email'),
+                          validator: validateEmail,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (asksCode) ...[
+                      TextFormField(
+                        key: const ValueKey('code'),
+                        controller: _code,
+                        enabled: !_busy,
+                        keyboardType: TextInputType.number,
+                        autofillHints: const [AutofillHints.oneTimeCode],
+                        decoration: const InputDecoration(labelText: 'Code'),
+                        validator: validateCode,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (_step == _Step.reset) ...[
+                      TextFormField(
+                        key: const ValueKey('recovery'),
+                        controller: _recovery,
+                        enabled: !_busy,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        textCapitalization: TextCapitalization.characters,
+                        decoration: const InputDecoration(
+                          labelText: 'Recovery code (optional)',
+                          hintText: 'XXXX-XXXX-XXXX-XXXX-XXXX',
+                          helperText:
+                              'Without it, your old backup can\'t be opened.',
+                          helperMaxLines: 3,
+                          errorMaxLines: 3,
+                        ),
+                        validator: (v) =>
+                            (v ?? '').trim().isEmpty ||
+                                looksLikeRecoveryCode(v!)
+                            ? null
+                            : 'The recovery code has 20 letters and numbers.',
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (asksPassword) ...[
+                      Rise(
+                        3,
+                        key: const ValueKey('password'),
+                        child: TextFormField(
+                          focusNode: _passwordFocus,
+                          controller: _password,
+                          enabled: !_busy,
+                          obscureText: !_show,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          autofillHints: [
+                            _step == _Step.logIn
+                                ? AutofillHints.password
+                                : AutofillHints.newPassword,
+                          ],
+                          decoration: InputDecoration(
+                            errorMaxLines: 5,
+                            labelText: _step == _Step.reset
+                                ? 'New password'
+                                : 'Password',
+                            suffixIcon: IconButton(
+                              tooltip: _show
+                                  ? 'Hide password'
+                                  : 'Show password',
+                              icon: Icon(
+                                _show ? Icons.visibility_off : Icons.visibility,
+                              ),
+                              onPressed: () => setState(() => _show = !_show),
+                            ),
+                          ),
+                          validator: _step == _Step.logIn
+                              ? (v) =>
+                                    (v ?? '').isEmpty ? 'Password likho' : null
+                              : (v) =>
+                                    validateNewPassword(v, email: _email.text),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    Rise(
+                      4,
+                      child: FilledButton(
+                        onPressed: _busy ? null : _submit,
+                        child: Text(_busy ? 'Ek second…' : action),
+                      ),
+                    ),
+                    if (asksCode) link('Send a new code', _resend),
+                    if (_step == _Step.logIn)
+                      link('Forgot password?', () => _go(_Step.forgot)),
+                    if (_step == _Step.logIn)
+                      link('New here? Sign up', () => _go(_Step.signUp))
+                    else
+                      link(
+                        'Already have an account? Log in',
+                        () => _go(_Step.logIn),
+                      ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),

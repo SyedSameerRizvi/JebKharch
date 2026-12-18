@@ -9,6 +9,7 @@ import '../services/notifications.dart';
 import '../services/vault.dart';
 import 'bot_provider.dart';
 import 'categories_provider.dart';
+import 'palette_provider.dart';
 import 'reminders_provider.dart';
 
 /// Set in main(). Null = no Supabase config, so account UI stays hidden.
@@ -255,6 +256,7 @@ class AccountNotifier extends AsyncNotifier<String?> {
     _reload();
     ref.invalidate(chatProvider);
     ref.invalidate(botConsentProvider);
+    ref.invalidate(paletteProvider);
     ref.invalidate(backupCardHiddenProvider);
     ref.invalidate(skipLoginProvider);
     ref.invalidate(newRecoveryCodeProvider);

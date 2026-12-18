@@ -7,6 +7,15 @@ class Preset {
   final int cost;
 }
 
+/// One-time quick picks.
+const oncePresets = [
+  Preset('Movie ticket', '🎟️', 1000),
+  Preset('Bahar khana', '🍕', 1200),
+  Preset('Chai', '☕', 100),
+  Preset('Rickshaw', '🛺', 300),
+  Preset('Photocopy', '📄', 100),
+];
+
 const presets = [
   Preset('Bykea', '🏍️', 4000),
   Preset('Careem', '🚗', 3000),

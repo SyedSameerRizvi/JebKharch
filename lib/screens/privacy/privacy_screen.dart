@@ -34,16 +34,11 @@ const _policy = [
   (
     'When you ask the bot',
     'If you allow AI replies, each message sends $botReceives. It goes '
-        'through our server on Cloudflare to Groq, the AI company that writes '
-        'the reply. Our server does not save it. Groq says it does not keep '
-        'it by default, but may log it for up to 30 days to fix errors or '
-        'stop abuse. Your nickname, email and reminder titles are not added. '
-        'Don\'t type anything in the chat that you want to keep secret.',
-  ),
-  (
-    'Technical logs',
-    'Supabase, Cloudflare and Groq may keep standard connection logs, such as '
-        'your IP address.',
+        'through our server on Cloudflare to OpenAI, the AI company that '
+        'writes the reply. Our server does not save it. OpenAI says it keeps '
+        'messages for up to 30 days to stop abuse, or longer if the law '
+        'requires it. Your nickname, email and reminder titles are not '
+        'added. Don\'t type anything in the chat that you want to keep secret.',
   ),
   (
     'Your choices',
@@ -155,8 +150,9 @@ Future<bool?> askBotConsent(BuildContext context) => showDialog<bool>(
     scrollable: true,
     title: const Text('Use AI replies?'),
     content: const Text(
-      'To answer you, the bot sends $botReceives to our server and to Groq, '
-      'an AI company. We don\'t save it.\n\nYou can say no and still get '
+      'To answer you, the bot sends $botReceives to our server and to OpenAI, '
+      'the company that makes ChatGPT. We don\'t save it, but OpenAI keeps '
+      'it for up to 30 days to stop abuse.\n\nYou can say no and still get '
       'simple replies made on your phone. Change this any time in '
       'Account > Privacy.',
     ),

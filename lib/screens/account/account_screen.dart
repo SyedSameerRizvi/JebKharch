@@ -7,6 +7,7 @@ import '../../providers/categories_provider.dart' show nicknameProvider;
 import '../../providers/reminders_provider.dart' show databaseProvider;
 import '../privacy/privacy_screen.dart';
 import '../shell.dart' show tabProvider;
+import '../../widgets/motion.dart';
 import 'auth_form.dart';
 import 'recovery_code_screen.dart';
 
@@ -28,14 +29,14 @@ class AccountScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Account'),
-        actions: const [_PrivacyButton()],
+        actions: const [PrivacyButton()],
       ),
       body: SafeArea(
         child: ref
             .watch(accountProvider)
             .when(
               skipLoadingOnReload: true,
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => const PocketLoader(),
               error: (e, _) => Center(child: Text(accountError(e))),
               data: (email) => email == null
                   ? AuthForm(logIn: logIn)
@@ -46,34 +47,14 @@ class AccountScreen extends ConsumerWidget {
   }
 }
 
-class _PrivacyButton extends StatelessWidget {
-  const _PrivacyButton();
+class PrivacyButton extends StatelessWidget {
+  const PrivacyButton({super.key});
 
   @override
   Widget build(BuildContext context) => TextButton(
     onPressed: () => Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => const PrivacyScreen())),
     child: const Text('Privacy'),
-  );
-}
-
-/// First screen on a fresh or cleared phone.
-class WelcomeScreen extends ConsumerWidget {
-  const WelcomeScreen({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: AppBar(
-      title: const Text('JebKharch'),
-      actions: const [_PrivacyButton()],
-    ),
-    body: const SafeArea(child: AuthForm(logIn: true)),
-    bottomNavigationBar: SafeArea(
-      child: TextButton(
-        onPressed: () => ref.read(skipLoginProvider.notifier).set(true),
-        child: const Text('Continue without an account'),
-      ),
-    ),
   );
 }
 

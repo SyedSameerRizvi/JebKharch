@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en" class="framed">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jugaar: make your pocket money last</title>
+<meta name="description" content="Your money should last as long as your month does. Download the Android app.">
+<meta name="theme-color" content="#17181C">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M8 8h48v36L32 58 8 44z' fill='%239DBEF5'/%3E%3Cpath d='M6 6h52v12H6z' fill='%236F97DB'/%3E%3Cpath d='M24 27v7M40 27v7M25 42q7 6 14 0' stroke='%2315203A' stroke-width='4' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:Unbounded;src:url(Unbounded.ttf);font-weight:200 900;font-display:swap}
+@font-face{font-family:Onest;src:url(Onest.ttf);font-weight:100 900;font-display:swap}
+:root{--ground:#17181C;--line:#3A3D46;--text:#F4F2EC;--muted:#A9ABB3;--pocket:#9DBEF5;--shade:#6F97DB;--stitch:#FFB35C;--ink:#15203A;--note:#F8EBC8;--spring:cubic-bezier(.2,1.3,.4,1);--side:clamp(24px,6vw,120px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--text);font:400 clamp(1.0625rem,1.180vw,1.375rem)/1.55 Onest,system-ui,sans-serif;overflow-x:hidden}
+h1,h2{font-family:Unbounded,Onest,sans-serif;font-weight:800;line-height:1.1;margin:0;text-wrap:balance}
+p{margin:0 0 14px;max-width:52ch}
+a{color:var(--pocket)}
+:focus-visible{outline:3px solid var(--stitch);outline-offset:4px;border-radius:8px}
+#rain{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.top,.more{position:relative;padding:0 var(--side)}
+
+.top{display:grid;grid-template-columns:1.050fr 1fr;gap:clamp(32px,5vw,96px);height:calc(100vh - 90px);min-height:540px;max-height:1100px;overflow:hidden}
+header{align-self:center;padding-bottom:40px}
+h1{font-size:clamp(3.250rem,8.500vw,10rem);margin-bottom:20px;white-space:nowrap}
+h1 i{display:inline-block;font-style:normal;animation:drop .7s var(--spring) both}
+h1 i:nth-child(2){animation-delay:.06s}h1 i:nth-child(3){animation-delay:.12s}h1 i:nth-child(4){animation-delay:.18s}h1 i:nth-child(5){animation-delay:.24s}h1 i:nth-child(6){animation-delay:.3s}
+header>:not(h1){animation:rise .6s .4s ease-out both}
+.lead{font-size:clamp(1.300rem,1.900vw,2.125rem);line-height:1.35;max-width:28em;text-wrap:balance}
+.small{color:var(--muted);font-size:.875em}
+.go{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px;margin:24px 0 12px}
+.get{background:var(--stitch);color:var(--ink);font-weight:700;font-size:1.125em;text-decoration:none;padding:16px 32px;border-radius:999px;transition:transform .25s var(--spring)}
+.get:hover{transform:translateY(-4px) rotate(-1deg)}
+.get:active{transform:scale(.96)}
+.open{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-underline-offset:4px}
+/* The phones stand in the install pocket, so their feet are hidden. */
+.shots{display:flex;gap:clamp(12px,1.600vw,32px);justify-content:center;align-items:flex-end;align-self:end;margin-bottom:-90px;min-width:0}
+.shots div{flex:0 1 clamp(200px,42vh,460px);min-width:0;animation:up 1s cubic-bezier(.2,.9,.3,1) both}
+.shots div:last-child{margin-bottom:-56px;animation-delay:.15s}
+.shots img{display:block;width:100%;height:auto;border-radius:32px;box-shadow:0 0 0 2px var(--line),0 24px 60px #000a;animation:float 5s ease-in-out infinite alternate}
+.shots div:last-child img{animation-delay:-2.500s}
+
+.denim{position:relative;background:var(--pocket);color:var(--ink);padding:0 var(--side)}
+.denim::before{content:"";display:block;height:38px;margin:0 calc(-1*var(--side));background:repeating-linear-gradient(90deg,var(--stitch) 0 14px,transparent 14px 24px) 0 50%/100% 3px no-repeat,var(--shade)}
+.denim a{color:inherit}
+.denim :focus-visible{outline-color:var(--ink)}
+.denim h2,.more h2{font-size:clamp(1.500rem,2.500vw,2.750rem);margin-bottom:28px}
+.install{padding-bottom:clamp(40px,6vw,80px)}
+.install h2{padding-top:clamp(32px,4vw,60px)}
+ol{list-style:none;counter-reset:n;display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(14px,1.600vw,28px);margin:0 0 28px;padding:0}
+ol li{counter-increment:n;background:var(--note);border-radius:16px;padding:20px 22px 24px;transform:rotate(var(--r));line-height:1.45;transition:transform .3s var(--spring)}
+ol li:hover{transform:translateY(-8px)}
+ol li::before{content:counter(n);display:block;font:800 2.250em/1 Unbounded,sans-serif;margin-bottom:12px;color:#B4561B}
+li:nth-child(4n+1){--r:-1.200deg}li:nth-child(4n+2){--r:.900deg}li:nth-child(4n+3){--r:-.600deg}li:nth-child(4n){--r:1.300deg}
+
+.more{display:grid;grid-template-columns:1.150fr 1fr;gap:clamp(40px,7vw,130px);padding-top:clamp(56px,7vw,110px);padding-bottom:clamp(250px,24vw,380px);overflow:hidden}
+.quiet{align-self:start}
+.more ul{list-style:none;margin:0;padding:0}
+.more li{color:var(--ink);padding:16px 22px;border-radius:14px;margin-bottom:12px;transform:rotate(var(--r));line-height:1.4}
+.more li:nth-child(1){background:var(--note)}.more li:nth-child(2){background:#BFD5FA}.more li:nth-child(3){background:#FFC9BC}.more li:nth-child(4){background:#CFE8C9}
+#jebby{position:absolute;bottom:-28px;right:var(--side);padding:0;border:0;background:none;cursor:pointer;width:clamp(170px,19vw,310px)}
+#jebby svg{display:block;width:100%;transition:transform .25s var(--spring);transform-origin:50% 100%}
+#jebby:hover svg{transform:translateY(-8px) rotate(-2deg)}
+#jebby:active svg{transform:scale(1.050,.92)}
+#eyes{transform-box:fill-box;transform-origin:50% 50%;transition:transform .12s ease-out}
+
+footer.denim{padding-bottom:24px}
+.by{display:flex;flex-wrap:wrap;align-items:center;gap:0 24px;padding-top:20px;max-width:none;margin:0}
+.who{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:700;text-decoration:none}
+.who span{text-decoration:underline transparent 2px;text-underline-offset:4px;transition:text-decoration-color .2s}
+.who svg{transition:transform .25s var(--spring)}
+.who:hover span{text-decoration-color:currentColor}
+.who:hover svg{transform:scale(1.200) rotate(-6deg)}
+
+@keyframes drop{from{opacity:0;transform:translateY(-120px) rotate(-14deg)}}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+@keyframes up{from{transform:translateY(110vh)}}
+@keyframes float{to{transform:translateY(-14px)}}
+@keyframes slip{from{opacity:0;transform:translateY(70px) rotate(7deg)}}
+/* Slips fly in on scroll. Browsers without this just show them. */
+@supports(animation-timeline:view()){li{animation:slip linear both;animation-timeline:view();animation-range:entry 0% entry 90%}ol li:nth-child(2){animation-range:entry 10% entry 100%}ol li:nth-child(3){animation-range:entry 20% entry 110%}ol li:nth-child(4){animation-range:entry 30% entry 120%}}
+
+@media(max-width:1000px){
+  ol{grid-template-columns:1fr 1fr}
+  .top{display:block;height:auto;min-height:0;max-height:none;padding-top:40px}
+  header{padding-bottom:0}h1{font-size:clamp(3rem,17vw,6rem)}
+  .shots{height:min(96vw,560px);padding-top:40px;margin:0;align-items:flex-start}
+  .shots div{flex:0 1 270px}.shots div:last-child{margin:44px 0 0}.shots img{border-radius:22px}
+}
+@media(max-width:760px){
+  ol{grid-template-columns:1fr}
+  .more{grid-template-columns:1fr;padding-bottom:230px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="rain" aria-hidden="true"></canvas>
+<main>
+<section class="top">
+  <header>
+    <h1 aria-label="Jugaar"><i>J</i><i>u</i><i>g</i><i>a</i><i>a</i><i>r</i></h1>
+    <p class="lead">Other apps tell you where your money went. Jugaar tells you how to make it last.</p>
+    <p>Your money should last as long as your month does. Jugaar turns it into one number: what you can spend today.</p>
+    <div class="go">
+      <a class="get" href="jugaar.apk" download>Download for Android</a>
+      <a class="open" href="https://jugaar-app.jebkharch-bot.workers.dev">Open in your browser</a>
+    </div>
+    <p class="small">APK, 21 MB. Works on most Android phones. No account needed.</p>
+  </header>
+  <div class="shots">
+    <div><img src="home.webp" width="780" height="1640" alt="Home screen: today's limit of Rs 1,214 on a note in a smiling denim pocket"></div>
+    <div><img src="reminders.webp" width="780" height="1640" alt="Reminders screen: upcoming deadlines with the days left"></div>
+  </div>
+</section>
+
+<section class="denim install">
+  <h2>How to install</h2>
+  <ol>
+    <li>Open this page on your Android phone and tap <strong>Download for Android</strong>.</li>
+    <li>Open the file. If Android asks, allow your browser to install apps.</li>
+    <li>Android may warn you because the app isn't from the Play Store. Choose to install anyway if you're happy to.</li>
+    <li>Tap <strong>Continue without an account</strong>, enter a monthly allowance and pick a few costs.</li>
+  </ol>
+  <p>Didn't install? Try the version for <a href="jugaar-old-phones.apk" download>older 32-bit phones</a> or the one for an <a href="jugaar-emulator.apk" download>Android emulator on a PC</a>.</p>
+</section>
+
+<section class="more">
+  <div>
+    <h2>Try this first</h2>
+    <ul>
+      <li>In Kharcha, add a movie ticket as a one-time cost and watch the daily limit drop.</li>
+      <li>On Home, open "Kuch lena hai? Pehle check karo" to test a price before you buy.</li>
+      <li>Ask Jebby "Kya cut karun?"</li>
+      <li>Set a reminder for a deadline.</li>
+    </ul>
+  </div>
+  <div class="quiet">
+    <h2>Your data</h2>
+    <p>Your data lives on your phone. A backup is optional and locked with your password, so even we can't read it.</p>
+    <p>If you allow AI replies, your budget and recent messages go through our server to OpenAI to answer you. Your reminders are never sent.</p>
+  </div>
+  <button id="jebby" aria-label="Jebby. Press for coins">
+    <svg viewBox="0 0 240 230" aria-hidden="true">
+      <path d="M18 34h204v132l-102 58L18 166z" fill="#6F97DB"/><path d="M14 34h200v130l-100 56L14 164z" fill="#9DBEF5"/>
+      <path d="M26 62v94l88 50 88-50V62" fill="none" stroke="#FFB35C" stroke-width="3" stroke-dasharray="9 6"/>
+      <path d="M6 8h220q6 0 6 6v32H4V14q0-6 2-6z" fill="#6F97DB"/><path d="M14 27h208" stroke="#FFB35C" stroke-width="3" stroke-dasharray="9 6"/>
+      <circle cx="18" cy="16" r="4" fill="#DE8A45"/><circle cx="218" cy="16" r="4" fill="#DE8A45"/>
+      <g id="eyes" fill="#15203A"><rect x="76" y="88" width="15" height="31" rx="7.500"/><rect x="138" y="88" width="15" height="31" rx="7.500"/></g>
+      <path d="M92 136q23 22 46 0" fill="none" stroke="#15203A" stroke-width="7" stroke-linecap="round"/>
+    </svg>
+  </button>
+</section>
+</main>
+
+<footer class="denim">
+  <p class="by"><span>Built by</span>
+      <a class="who" href="https://www.linkedin.com/in/syed-sameer-rizvi" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M20.4 2H3.6C2.7 2 2 2.7 2 3.6v16.8c0 .9.7 1.6 1.6 1.6h16.8c.9 0 1.6-.7 1.6-1.6V3.6c0-.9-.7-1.6-1.6-1.6zM8 19H5V9.5h3V19zM6.500 8.200a1.750 1.750 0 1 1 0-3.500 1.750 1.750 0 0 1 0 3.500zM19 19h-3v-4.700c0-1.100 0-2.500-1.600-2.500s-1.800 1.200-1.800 2.400V19h-3V9.500h2.900v1.300c.4-.8 1.400-1.600 2.900-1.600 3.100 0 3.600 2 3.600 4.600V19z"/></svg><span>Syed Sameer Rizvi</span></a>
+      <a class="who" href="https://www.linkedin.com/in/hanzala-rashid/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M20.4 2H3.6C2.7 2 2 2.7 2 3.6v16.8c0 .9.7 1.6 1.6 1.6h16.8c.9 0 1.6-.7 1.6-1.6V3.6c0-.9-.7-1.6-1.6-1.6zM8 19H5V9.5h3V19zM6.500 8.200a1.750 1.750 0 1 1 0-3.500 1.750 1.750 0 0 1 0 3.500zM19 19h-3v-4.700c0-1.100 0-2.500-1.600-2.500s-1.800 1.200-1.800 2.400V19h-3V9.500h2.900v1.300c.4-.8 1.400-1.600 2.900-1.600 3.100 0 3.600 2 3.600 4.600V19z"/></svg><span>Hanzala Rashid</span></a>
+  </p>
+</footer>
+<script src="page.js" defer></script>
+</body>
+</html>
