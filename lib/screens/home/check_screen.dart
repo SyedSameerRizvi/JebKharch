@@ -170,7 +170,8 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
             const SizedBox(height: 24),
             Pressable(
               child: FilledButton.icon(
-                onPressed: changed && priceError == null
+                onPressed:
+                    (_amount > 0 || _dropped.isNotEmpty) && priceError == null
                     ? () => _ask(now, after)
                     : null,
                 icon: const Icon(Icons.chat_bubble_outline_rounded),

@@ -53,6 +53,18 @@ void main() {
       );
       await t.ensureVisible(find.byType(TextField));
     }
+    await t.enterText(find.byType(TextField), '0');
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Jebby se poocho'));
+    expect(
+      t
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Jebby se poocho'),
+          )
+          .onPressed,
+      isNull,
+    );
+    await t.ensureVisible(find.byType(TextField));
     await t.enterText(find.byType(TextField), '500');
     await t.pumpAndSettle();
     expect(find.text('Ho jayega, roz Rs 50 kam'), findsOneWidget);
