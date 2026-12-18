@@ -12,7 +12,8 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 - Account button on all four tabs (on `feat/accounts`). Also fixed there: the two + buttons shared a hero tag, which threw an error whenever a page opened over the tabs.
 - **Account > Privacy:** policy in plain words, "AI replies" switch (only in builds with `BOT_URL`), "Clear this phone".
 - **Consent before the first online message.** The check is in `ChatNotifier.send`, so nothing can skip it. Saying no keeps the offline replies.
-- `flutter analyze` clean, `flutter test` 70/70.
+- **Log out now backs up and wipes the phone**; logging in on an empty phone restores automatically. On `feat/accounts` alone, log out still keeps the data, so merge both branches.
+- `flutter analyze` clean, `flutter test` 74/74.
 
 ### For the bot teammate
 - When reminders leave the snapshot, also remove "upcoming deadline types and times" from `botReceives` in `lib/screens/privacy/privacy_screen.dart`, and update the note at the bottom of the chat intro.

@@ -23,6 +23,7 @@ class FakeCloud implements Cloud {
   String? payload;
   DateTime? time;
   bool failSetSecret = false;
+  bool offline = false;
   int codesUsed = 0;
 
   @override
@@ -67,6 +68,7 @@ class FakeCloud implements Cloud {
 
   @override
   Future<DateTime> upload(String p) async {
+    if (offline) throw Exception('offline');
     payload = p;
     return time = (time ?? DateTime.utc(2026, 12, 19)).add(
       const Duration(minutes: 1),
@@ -101,6 +103,20 @@ class _Account extends AccountNotifier {
   Future<void> syncNotification(Reminder r) async => synced.add(r.id!);
   @override
   Future<void> cancelNotification(int id) async => cancelled.add(id);
+}
+
+/// Logged in; backing up always fails.
+class _StubAccount extends AccountNotifier {
+  bool out = false;
+  @override
+  Future<String?> build() async => out ? null : mail;
+  @override
+  Future<void> logOut({bool discard = false}) async {
+    if (!discard) throw Exception('offline');
+    out = true;
+    ref.invalidateSelf();
+    await future;
+  }
 }
 
 const mail = 'ali@example.com';
@@ -226,6 +242,7 @@ void main() {
     expect(jsonEncode(data), isNot(contains('backup_key')));
 
     await newPhone();
+    await db.setOnboarded(); // in use, so no automatic restore
     await account().logIn(mail, pass);
     await db.insertReminder(Reminder(title: 'x', dueAt: DateTime(2030)));
     await account().restore();
@@ -244,6 +261,7 @@ void main() {
     await signUp();
     await account().backUp(); // same phone: no question
     await newPhone();
+    await db.setOnboarded(); // in use, so no automatic restore
     await account().logIn(mail, pass);
     final before = cloud.payload;
     await expectLater(account().backUp(), throwsA(isA<UnseenBackup>()));
@@ -273,30 +291,23 @@ void main() {
     expect(await phone.read(accountProvider.future), mail);
   });
 
-  test(
-    'reset: new password works, old backup stays locked, data stays',
-    () async {
-      await addData();
-      await signUp();
-      await account().logOut();
-      await account().sendResetCode(mail);
-      await account().confirmCode(
-        mail,
-        'brand new pass',
-        '123456',
-        reset: true,
-      );
-      await expectLater(account().restore(), throwsA(isA<WrongBackupKey>()));
-      expect(await db.getAllowance(), 25000);
-      await account().backUp(replace: true);
-      await account().restore();
-      await account().logOut();
-      await expectLater(
-        account().logIn(mail, pass),
-        throwsA(isA<AuthException>()),
-      );
-    },
-  );
+  test('reset: new password works, old backup stays locked', () async {
+    await addData();
+    await signUp();
+    await account().logOut();
+    await account().sendResetCode(mail);
+    await account().confirmCode(mail, 'brand new pass', '123456', reset: true);
+    await expectLater(account().restore(), throwsA(isA<WrongBackupKey>()));
+    expect(await db.getAllowance(), 0); // log out wiped it: the app warns
+    await addData();
+    await account().backUp(replace: true);
+    await account().restore();
+    await account().logOut();
+    await expectLater(
+      account().logIn(mail, pass),
+      throwsA(isA<AuthException>()),
+    );
+  });
 
   test('log out and delete keep the phone data and drop the key', () async {
     await addData();
@@ -306,6 +317,47 @@ void main() {
     expect(await db.getSetting('backup_key'), isNull);
     expect(cloud.payload, isNull);
     expect((await db.categories()).length, 1);
+  });
+
+  test('log out backs up and wipes; the next user sees nothing', () async {
+    await addData();
+    await signUp();
+    await db.setAllowance(30000); // changed since the last backup
+    await account().logOut();
+    expect(await db.exportData(), {
+      'v': 1,
+      'settings': <String, Object?>{},
+      'categories': <Object?>[],
+      'reminders': <Object?>[],
+    });
+    expect(await db.getSetting('backup_key'), isNull);
+    expect(cancelled, [1]);
+
+    await account().logIn(mail, pass); // empty phone: comes back by itself
+    expect(await db.getAllowance(), 30000);
+    expect((await db.categories()).single.name, 'Netflix');
+  });
+
+  test('a failed backup stops log out unless the user accepts', () async {
+    await addData();
+    await signUp();
+    cloud.offline = true;
+    await expectLater(account().logOut(), throwsException);
+    expect(await phone.read(accountProvider.future), mail);
+    expect(await db.getAllowance(), 25000);
+    await account().logOut(discard: true);
+    expect(await db.getAllowance(), 0);
+    expect(await phone.read(accountProvider.future), isNull);
+  });
+
+  test('logging in never overwrites data already on the phone', () async {
+    await addData();
+    await signUp();
+    await newPhone();
+    await db.setAllowance(9000);
+    await db.setOnboarded();
+    await account().logIn(mail, pass);
+    expect(await db.getAllowance(), 9000);
   });
 
   test('clear phone wipes everything local but keeps the backup', () async {
@@ -350,6 +402,46 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(find.text('Wanna save all this?'), findsOneWidget);
+  });
+
+  testWidgets('log out button returns to the first page', (t) async {
+    final account = _StubAccount();
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          cloudProvider.overrideWithValue(cloud),
+          accountProvider.overrideWith(() => account),
+          backupTimeProvider.overrideWith((ref) async => null),
+        ],
+        child: MaterialApp(
+          home: Builder(
+            builder: (c) => TextButton(
+              onPressed: () => openAccount(c),
+              child: const Text('first page'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('first page'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Log out'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Log out').last); // confirm
+    await t.pumpAndSettle();
+    // Backup failed: cancelling keeps the user logged in.
+    expect(find.text('Latest changes are not backed up'), findsOneWidget);
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    expect(account.out, isFalse);
+    await t.tap(find.text('Log out'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Log out').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Log out anyway'));
+    await t.pumpAndSettle();
+    expect(account.out, isTrue);
+    expect(find.text('first page'), findsOneWidget);
   });
 
   testWidgets('form validates, and fits 360 dp at 2x font', (t) async {

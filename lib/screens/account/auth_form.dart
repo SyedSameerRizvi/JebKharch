@@ -129,8 +129,8 @@ class _AuthFormState extends ConsumerState<AuthForm> {
       _Step.forgot => (
         'Reset password',
         'We\'ll email you a code. A new password can\'t open a backup locked '
-            'with the old one, but data on this phone is safe and can be '
-            'backed up again.',
+            'with the old one, so if you logged out, that data can\'t be '
+            'recovered.',
         'Send code',
       ),
       _Step.reset => (

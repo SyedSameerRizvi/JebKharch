@@ -5,6 +5,7 @@ import '../../models/reminder.dart' show formatDue;
 import '../../providers/account_provider.dart';
 import '../../providers/reminders_provider.dart' show databaseProvider;
 import '../privacy/privacy_screen.dart';
+import '../shell.dart' show tabProvider;
 import 'auth_form.dart';
 
 void openAccount(BuildContext context, {bool logIn = false}) => Navigator.of(
@@ -126,11 +127,42 @@ class _BackupState extends ConsumerState<_Backup> {
   Future<void> _logOut() async {
     final yes = await _confirm(
       'Log out?',
-      'Your data stays on this phone. Changes since your last backup are not '
-          'in the cloud.',
+      'We back up your data, then clear it from this phone. Log in again to '
+          'get it back.\n\nMake sure you know your password. Without it, nobody '
+          'can open your backup, not even us.',
       'Log out',
     );
-    if (yes) await _run(_account.logOut, 'Logged out');
+    if (!yes || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    ref.invalidate(tabProvider); // the next user starts on Home
+    setState(() => _busy = true);
+    try {
+      try {
+        await _account.logOut();
+      } catch (e) {
+        debugPrint('Log out backup failed: ${e.runtimeType}');
+        if (!mounted) return;
+        final discard = await _confirm(
+          'Latest changes are not backed up',
+          e is UnseenBackup
+              ? 'Your account has a different backup from '
+                    '${formatDue(e.time.toLocal())}. To keep what is on this '
+                    'phone, cancel and tap "Back up now" first.'
+              : 'We couldn\'t back up, maybe because of the internet. If you '
+                    'log out now, changes since your last backup are lost.',
+          'Log out anyway',
+        );
+        if (!discard || !mounted) return;
+        await _account.logOut(discard: true);
+      }
+      navigator.popUntil((r) => r.isFirst);
+      messenger.showSnackBar(const SnackBar(content: Text('Logged out')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(accountError(e))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _delete() async {

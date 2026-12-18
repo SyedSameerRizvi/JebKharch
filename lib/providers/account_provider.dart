@@ -88,6 +88,8 @@ class AccountNotifier extends AsyncNotifier<String?> {
     final keys = await deriveKeys(email, password);
     await _cloud.logIn(normalizeEmail(email), keys.login);
     await _enter(keys);
+    // An empty phone has nothing to lose, so bring the data straight back.
+    if (!await _db.isOnboarded()) await _quietly(restore);
   }
 
   Future<void> resendSignUpCode(String email) =>
@@ -154,16 +156,18 @@ class AccountNotifier extends AsyncNotifier<String?> {
     ref.invalidate(onboardedProvider);
   }
 
-  /// Keeps the data on the phone.
-  Future<void> logOut() async {
-    await _quietly(_cloud.logOut);
-    await _leave();
+  /// Backs up, then wipes this phone so the next user sees nothing. Throws and
+  /// stays logged in if the backup fails, unless [discard] is true.
+  Future<void> logOut({bool discard = false}) async {
+    if (!discard && await _db.isOnboarded()) await backUp();
+    await clearPhone();
   }
 
   /// Deletes the login and the backup. Keeps the data on the phone.
   Future<void> deleteAccount() async {
     await _cloud.deleteAccount();
-    await logOut();
+    await _quietly(_cloud.logOut);
+    await _leave();
   }
 
   @visibleForTesting

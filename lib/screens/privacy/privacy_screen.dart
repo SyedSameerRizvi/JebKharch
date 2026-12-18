@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../providers/account_provider.dart';
 import '../../providers/bot_provider.dart';
+import '../shell.dart' show tabProvider;
 
 /// Exactly what an online bot message carries. Change it together with
 /// BotSnapshot: the consent dialog and the policy both show it.
@@ -47,8 +48,9 @@ const _policy = [
   (
     'Your choices',
     'Turn AI replies off below at any time and the bot answers on your phone. '
-        'Delete your account and backup from the Account page. Clear '
-        'everything on this phone with the button below.',
+        'Logging out backs up your data and clears it from this phone. Delete '
+        'your account and backup from the Account page. Clear everything on '
+        'this phone with the button below.',
   ),
 ];
 
@@ -89,6 +91,7 @@ class _PrivacyState extends ConsumerState<PrivacyScreen> {
     if (yes != true || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
+    ref.invalidate(tabProvider);
     setState(() => _busy = true);
     try {
       await ref.read(accountProvider.notifier).clearPhone();

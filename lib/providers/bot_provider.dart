@@ -86,6 +86,8 @@ class ChatNotifier extends Notifier<List<ChatMsg>> {
     } catch (_) {
       reply = 'Uff, data load nahi hua 😵 Ek dafa phir try kar.';
     }
+    // Logged out while waiting: this reply belongs to the previous user.
+    if (state.isEmpty) return;
     state = [...state, (role: 'assistant', content: reply)];
   }
 }
