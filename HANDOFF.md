@@ -2,11 +2,165 @@
 
 Newest entry on top. Every big update lands here (and in the branch's last commit message).
 
+## 18 Dec — Follow-up to the Codex review (Claude)
+
+Both findings below are fixed and tested; `flutter analyze` clean, `flutter test` 89/89.
+
+- **Two phones backing up at once:** `Cloud.upload` now replaces only the backup version the app checked; otherwise it throws `BackupChanged`. Checked on the live database (rolled back). No server change was needed.
+- **Stale recovery code:** an unsent code is now dropped when logging in with a different password, or after a reset with a recovery code. It is **not** dropped in `restore()`, as Codex first proposed: after a reset to the same password that would discard the new code the user was just shown. Both cases have a test.
+
+---
+
+## Codex review
+
+Reviewed the account diff against origin/Development-Branch in handoff order:
+logout/clear/restore and reset failure paths, recovery pairing, consent and
+privacy text, vault use, SQL policies, and screen async handling. Fixed restore
+retaining a pending recovery wrapper from an older key; added a regression test
+that decrypts the next upload using the server recovery wrapper.
+
+Validation is BLOCKED: both flutter analyze and flutter test fail before running
+because Git rejects SDK ownership at C:/src/flutter. The escalation request
+failed with "approval request failed". The new test has not run.
+
+Not fixed: the backup timestamp check and upload are separate requests, so
+simultaneous phones can overwrite between them; this needs atomic server-side
+concurrency protection and remains a data-loss risk. Bot deadline removal and
+chat persistence remain with the bot teammate. No UI restyle or vault parameter
+changes. No live Supabase calls. Real phone, live recovery/reset, and remaining
+screen sizes are untested; this review is not merge approval.
+
+---
+
+## 18 Dec — FOR CODEX: review accounts, backup and privacy (Claude)
+
+**Review `feat/recovery-code` against `Development-Branch`, fix what you confirm, push it and open ONE PR to `Development-Branch`.** It contains `docs/plan-v2`, `feat/accounts` and `feat/privacy`, so those need no PR of their own. A human merges. This entry wins over the older ones below where they differ.
+
+### What changed
+| Area | Now | Main files |
+|---|---|---|
+| Plan | Optional accounts, encrypted backup, bot sees kharcha only (bot teammate still has to remove deadlines), chat history moved to the bot teammate | `AGENTS.md` |
+| First launch | Log in or sign up (or "Continue without an account"), then allowance and nickname | `app.dart`, `onboarding_screen.dart` |
+| Accounts | Sign-up with emailed code, log in, password reset, delete account. Strong passwords; one message lists all that is missing | `auth_form.dart`, `password.dart`, `cloud.dart` |
+| Backup | Encrypted on the phone; the server holds only ciphertext | `vault.dart`, `account_provider.dart`, `database.dart` |
+| Log out | Backs up, wipes the phone, cancels notifications. Logging in on an empty phone restores | `account_provider.dart`, `account_screen.dart` |
+| Recovery code | Shown once; opens the backup after a forgotten password | `recovery_code_screen.dart`, `vault.dart` |
+| Nickname | Editable on the Account page, saved with the account; default is the name in the email | `account_provider.dart` |
+| Privacy | Policy page, consent before the first online bot message, "Clear this phone" | `privacy_screen.dart`, `bot_provider.dart` |
+| Server | Supabase `JebKharch` (Mumbai, free). Both migrations are already live: **do not run them again** | `supabase/migrations/` |
+| Fixed on the way | Backup crash after upload (`CircularDependencyError`); two + buttons sharing a hero tag | |
+
+### Please review hardest, in this order
+1. **Data loss.** Can any path wipe the phone or replace a backup while the only good copy is lost? Look at `logOut`, `clearPhone`, `restore`, `_enter`, `backUp(replace: true)`, and the recovery reset failing at each step.
+2. **Key and payload mismatch.** Can `backups.recovery` end up locked for a different key than `backups.payload`? Think of two phones, `backup_recovery` pending locally, and a reset without the code.
+3. **Privacy promises.** Does anything readable reach Supabase or the logs? Can any path send to the Worker without consent (`ChatNotifier.send`)? Is every sentence in `privacy_screen.dart` true of the code?
+4. **Crypto use** in `vault.dart`: Argon2id, HKDF, AES-GCM, recovery code randomness. **Do not change the parameters, salts or labels**: that locks out existing users.
+5. **SQL:** row-level security and the `security definer` function `delete_account()`.
+6. **Screens** at 360 dp and 2x font, and `mounted` checks after each `await`.
+
+### Rules for this review
+- Fix confirmed bugs with small commits and a test each. Leave visual polish for later: the UI pass comes last.
+- Don't touch `worker/`, `lib/bot/` or the prompt: the bot teammate is working there.
+- No AI attribution in commits or the PR. Never commit secrets. The `sb_publishable_` key in `cloud.dart` is public by design.
+
+### Checked so far
+- `flutter analyze` clean, `flutter test` 89/89, debug APK builds.
+- Live database, with two test users rolled back: nobody can read, change or create another user's backup; no access when logged out.
+- Emulator: sign-up with a real email, backup, the login screen and the account button were seen working.
+
+### Not checked
+- Recovery code and password reset against the real server, and **any real phone**. Cut-off for accounts: Sat 19 Dec, 10 PM.
+- The `NOT_READY` from the local check tool only means some files (manifest, SQL, Worker) have no unit test.
+
+---
+
+## 18 Dec — `feat/recovery-code`: forgotten password no longer loses data (Claude)
+
+**Branch:** `feat/recovery-code`, on top of `feat/privacy`. It contains all the account work, so reviewing and merging this one is enough.
+
+### Done
+- A recovery code is shown once after sign-up. Entering it when resetting a password opens the old backup and re-locks it with the new password. A wrong code changes nothing and can be corrected.
+- Account page > Recovery code makes a new one. **Accounts made before this need to do that once.**
+- Live database: `backups.recovery` added (`supabase/migrations/`). Supabase stores the backup key locked with the code, never the code.
+- `flutter analyze` clean, `flutter test` 86/86.
+
+### How to test on a phone
+Sign up > save the code > finish setup > log out > Forgot password > emailed code + recovery code + new password. The old kharcha should come back.
+
+---
+
+## 18 Dec — `feat/privacy`: policy, bot consent, clear phone (Claude)
+
+**Branch:** `feat/privacy`, on top of `feat/accounts`. Merge accounts first.
+
+### Done
+- Account button on all four tabs (on `feat/accounts`). Also fixed there: the two + buttons shared a hero tag, which threw an error whenever a page opened over the tabs.
+- **Account > Privacy:** policy in plain words, "AI replies" switch (only in builds with `BOT_URL`), "Clear this phone".
+- **Consent before the first online message.** The check is in `ChatNotifier.send`, so nothing can skip it. Saying no keeps the offline replies.
+- **Log out now backs up and wipes the phone**; logging in on an empty phone restores automatically. On `feat/accounts` alone, log out still keeps the data, so merge both branches.
+- **Login is the first screen** on a fresh phone (skippable), then allowance and nickname. Nickname can be edited on the Account page; without one, Home and Bot greet with the name in the email.
+- `flutter analyze` clean, `flutter test` 80/80.
+
+### For the bot teammate
+- When reminders leave the snapshot, also remove "upcoming deadline types and times" from `botReceives` in `lib/screens/privacy/privacy_screen.dart`, and update the note at the bottom of the chat intro.
+- When chats are saved, add their tables to `clearAll()`, `exportData()` and `importData()` in `lib/db/database.dart`, and mention them in the policy.
+- The policy says our Worker saves nothing. Keep that true, or change the text.
+
+### Left
+- Phone test: Privacy > Clear this phone returns to onboarding, and no old reminder fires.
+
+---
+
+## 18 Dec — `feat/accounts`: optional login and encrypted backup (Claude)
+
+**Branch:** `feat/accounts`, on top of `docs/plan-v2`. The Supabase project is live, and sign-up by emailed code and backup work on the emulator, but **restore, password reset and a real phone are untested**, so don't merge before the steps under "Left" pass.
+
+### Done
+- Sign up, email code verification, log in, forgot password, back up, restore, log out, delete account. Entry points: account icon and "Wanna save all this?" card on Home, "Log in" link in onboarding. All hidden when the build has no Supabase config.
+- `services/vault.dart`: Argon2id turns the password into a login value and a separate backup key; AES-GCM locks the backup. **Never change its parameters**: it would lock every user out (a test pins them).
+- `services/cloud.dart`: the only file that talks to Supabase. `providers/account_provider.dart`: the flow.
+- `supabase/migrations/`: `backups` table, row-level security, `delete_account()`.
+- Android auto-backup is off, so data leaves the phone only through our backup.
+- New packages: `supabase_flutter`, `cryptography`; dev only: `sqflite_common_ffi` (runs the real database code in tests).
+- `flutter analyze` clean, `flutter test` 65/65, debug APK builds.
+
+### Known limits
+- A reset password cannot open the old backup. The screens say so.
+- The backup key is stored in the app's private SQLite file, next to the unencrypted data it protects.
+
+### Left
+1. ~~Create the Supabase project and run the migration.~~ Done: `JebKharch`, Mumbai, free plan. Checked live with two test users (rolled back): no reading, changing or creating another user's backup, no access when logged out, deletion removes only your own account.
+2. Authentication > Emails: custom SMTP. Without it, Supabase emails **only its own team members**.
+3. Email templates "Confirm signup" and "Reset password": show `{{ .Token }}` instead of the link. Keep "Confirm email" on.
+4. Test on a phone. The public URL and key are defaults in `cloud.dart`, so a plain `flutter run` works.
+
+### For the bot teammate
+When you add chat tables, add them to `exportData()` and `importData()` in `lib/db/database.dart`. Treat the key as optional on import, so older backups still restore.
+
+### How to test on a phone
+Sign up > enter the emailed code > Home card disappears and Account shows "Last backup". Clear app data > onboarding > "Log in" > Restore: kharcha and reminders return and a pending reminder still fires. Then try forgot password, and delete account.
+
+---
+
+## 18 Dec — New scope: optional accounts, encrypted backup, chat history (Claude)
+
+**Branch:** `docs/plan-v2`. Docs only. `AGENTS.md` is updated; it wins over older entries below.
+
+| Who | What |
+|---|---|
+| **Us (Claude)** | `feat/accounts`: sign-up, login, email verification, password reset, encrypted backup/restore, account deletion. Then `feat/privacy`: policy page, bot consent, "Clear this phone" |
+| **Bot teammate** | 1) Stop sending reminders to the bot (the Reminders tab stays). 2) Deploy the Worker, rate limit, Groq Zero Data Retention. 3) Guardrails, prompt, evals. 4) Conversation history |
+| **Codex** | Reviews now; the UI pass comes last, after everything works |
+
+**Cut-off:** accounts merge only if they work on the demo phone by Sat 19 Dec, 10 PM. Feature freeze stays Sun 20 Dec, 4 PM.
+
 ---
 
 ## 18 Dec — Online bot running end to end on the emulator (Claude)
 
-**Branch:** `docs/bot-review` (local, not pushed). **Codex: push it and open the PR into `Development-Branch`** (not `main`); a human merges. It changes only `HANDOFF.md` and adds `bot.md`, with no code change.
+**Branch:** `docs/bot-review`, **merged into `Development-Branch` as PR #12** (`3eb50a6`). It changes only `HANDOFF.md` and adds `bot.md`, with no code change. `main` (`083b610`) has all the code but not these two docs; a human merges `Development-Branch` into `main` when ready.
+
+**Next session:** start from `Development-Branch` (`git switch Development-Branch && git pull`). The local Worker, emulator and `flutter run` from 18 Dec are stopped; restart them with "How to run it" below. Open code items, each for its own `feat/` branch: a warning when notification permission is denied, the Worker byte-count fix, and the "% of allowance" prompt wording.
 
 ### Done
 - **The online bot works on the emulator: app → local Worker → Groq → reply.** The Worker log shows 5 chats from the app answered `200 OK` in 0.4–1.1 s, so the replies came from Groq, not the offline fallback.

@@ -19,7 +19,8 @@ If a decision changes, update it **here** in the same PR.
 
 | Who | Role |
 |---|---|
-| **Claude** (Claude Code) | Main developer: architecture, database, notifications, bot service, proxy, core logic. Commits on feature branches. |
+| **Claude** (Claude Code) | Main developer for everything except the bot: database, notifications, accounts, backup, privacy. Commits on feature branches. |
+| **Bot teammate** | Bot: guardrails, prompt, Worker (proxy, security, rate limit), evals, and conversation history. |
 | **Codex** | Reviewer + UI developer: reviews Claude's branches, fixes bugs and analyzer errors, owns visual design and screen polish, pushes branches and opens PRs on GitHub. |
 | **Human devs (2)** | Test on a real phone, own the pitch, **merge PRs**. Nothing reaches `main` without a human merge. |
 
@@ -27,17 +28,14 @@ If a decision changes, update it **here** in the same PR.
 
 1. **Three modules:** Advisor Bot, Reminders, Categories.
 2. **Nothing is automated.** The app never creates reminders, categories or expenses by itself. No reading SMS, email, or other apps. Everything is typed in by the user.
-3. **Privacy is priority #1.** All data stays on the phone (SQLite). No login, no account, no analytics, no crash reporting that sends data.
+3. **Privacy is priority #1** (changed 18 Dec). SQLite on the phone is the main store and the app works fully without an account. An **optional** account (Supabase) stores one backup that is **encrypted on the phone**, so the team cannot read it. No analytics, no crash reporting that sends data.
 4. **Categories = monthly costs.** A category is `name + monthly cost in PKR` (e.g. Netflix Rs 1,100, Bykea Rs 4,000 estimated). No per-transaction logging in v1.
 5. **The bot reads categories from the database**, so the user never re-types their expenses in chat.
 6. **Reminders are user-made**: title + due date/time (e.g. "OS assignment, 20 Dec 11:59 PM"). As the date gets close, a local notification pops up.
 7. **Bot tone:** Gen Z slang, greets and talks in that style.
 8. **The bot is the hero** (council verdict, 16 Dec). Categories and Reminders exist to feed it. Spend about half the build hours on the bot's prompt, persona and chat UI; the other screens can be plain.
-9. **Reminders feed the bot**, so money and deadlines are one app, not two: e.g. "assignment kal due hai aur tu Foodpanda pe 3k uda raha hai? lock in bhai". Council verdict, 17 Dec:
-   - **Notifications are fully local.** They are scheduled and shown on-device with fixed text; no LLM call, zero tokens.
-   - **The bot reads reminders, never writes them.** No creating, editing or scheduling reminders from chat. If the user asks ("kal 5 baje yaad dila dena"), the bot says to add it in the Reminders tab; it must never claim it set one.
-   - **The bot gets only the type and due time** of the next **3** not-done reminders due within **7 days**. Never the title (free text can hold personal info, e.g. "Ammi hospital bill").
-10. **Honest privacy pitch:** "Your data is stored only on your phone. The bot gets just your category costs and upcoming deadline dates, with no name or account, and nothing is saved. Offline mode sends nothing." Never claim "nothing leaves the phone" while the online bot exists.
+9. **The bot sees kharcha only, never reminders** (changed 18 Dec; the Reminders tab and its notifications stay). Notifications are fully local: scheduled on-device with fixed text, no LLM call. If the user asks the bot to remind them, it points to the Reminders tab and never claims it set one.
+10. **Honest privacy pitch:** "Your data lives on your phone. Want a backup? Sign up, and it's locked with your password, so even we can't read it. The bot gets only your budget and your recent messages to answer you." Never claim "nothing leaves the phone" or "nobody sees your kharcha": online bot messages go to our Worker and Groq.
 11. **Positioning vs Batwa** (council verdict, 16 Dec). [Batwa](https://play.google.com/store/apps/details?id=com.batwa.app) is an existing Pakistani app that auto-reads bank SMS/PDFs on-device to show past spending. Line: **"Batwa tells you where your money went. JebKharch tells you how to make it last."** We look forward (allowance, fixed costs, deadlines, Rs/day), Batwa looks backward. Privacy is *not* our differentiator (Batwa is on-device too). Never build features that look like Batwa-lite.
 12. **Code does the math, the LLM only phrases it.** Every rupee figure (totals, free money, daily limit, % of allowance) is computed in Dart and sent in the snapshot. The system prompt forbids the model from calculating or inventing numbers; it may only quote snapshot values. A wrong number on stage ends the pitch.
 
@@ -47,7 +45,7 @@ If a decision changes, update it **here** in the same PR.
 - [ ] One **monthly allowance** number asked on first launch (the bot compares spending to it).
 - [ ] Slang is a **Roman Urdu + English mix** ("bhai Netflix aur Spotify dono? ek chor de, fr fr").
 - [ ] Bot = **real LLM via a tiny proxy** (Cloudflare Worker) + **scripted fallback** replies when offline.
-- [x] Bot sees only: allowance, category names + costs, type + due time of the next 3 reminders (no titles, see section 3 item 9). No name, no phone number. The proxy stores nothing.
+- [x] Bot sees only: allowance, category names + costs, totals computed from them, and the last 10 chat messages. No reminders, name, email or phone number. The proxy stores nothing. The bot teammate turns on Zero Data Retention in Groq.
 - [ ] Demo on a **real Android phone**, mirrored to the projector with `scrcpy`.
 - [ ] Hackathon rules allow setup before the start but no feature code. **Check the rules page.** Also check the theme and judging criteria.
 - [ ] **Validate the pitch claim** "students spend mostly cash, JazzCash and money from parents, which bank SMS misses": ask 5 to 10 classmates before saying it on stage.
@@ -63,6 +61,8 @@ If a decision changes, update it **here** in the same PR.
 | State | `flutter_riverpod` | Plain providers, no codegen |
 | Notifications | `flutter_local_notifications` + `timezone` + `flutter_timezone` | Scheduled on-device, works offline |
 | HTTP | `http` | Bot calls to the proxy |
+| Accounts + backup | `supabase_flutter` | Email + password, verification and reset by emailed code |
+| Encryption | `cryptography` | Argon2id + AES-GCM for the backup |
 | Charts (nice-to-have) | `fl_chart` | Spending pie on home |
 | Bot proxy | Cloudflare Worker (`worker/`) | Holds the LLM API key as a secret |
 | LLM | **Groq `openai/gpt-oss-120b`** (decided 17 Dec) | Via the Worker; key in Worker secret `GROQ_API_KEY` |
@@ -74,6 +74,7 @@ Do not add packages beyond this list without a one-line reason in the PR.
 ```sql
 CREATE TABLE settings   (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- keys: allowance (int PKR), nickname (optional, for greeting), onboarded ('1')
+-- account keys, never backed up: backup_key, backup_seen, backup_recovery, backup_card_hidden, bot_consent
 
 CREATE TABLE categories (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -92,6 +93,8 @@ CREATE TABLE reminders (
   done INTEGER NOT NULL DEFAULT 0
 );
 ```
+
+Cloud (Supabase, `supabase/migrations/`): one table, `backups(user_id, payload, recovery, updated_at)`. `payload` and `recovery` are ciphertext. Row-level security limits each user to their own row.
 
 Money is always **integer rupees**. Never use `double` for money.
 
@@ -123,8 +126,7 @@ Money is always **integer rupees**. Never use `double` for money.
   "snapshot": {
     "allowance": 25000,
     "categories": [{"name": "Netflix", "cost": 1100}, {"name": "Bykea", "cost": 4000}],
-    "total": 5100,
-    "upcoming": [{"kind": "assignment", "due": "2026-12-20T23:59"}]
+    "total": 5100
   },
   "messages": [{"role": "user", "content": "kya main Spotify bhi le loon?"}]
 }
@@ -132,10 +134,20 @@ Money is always **integer rupees**. Never use `double` for money.
 
 - The proxy adds the system prompt (persona + rules: Gen Z Roman Urdu/English, short replies, concrete rupee numbers, no investment advice, no judging) and returns `{ "reply": "..." }`.
 - **Offline / error / timeout (8 s):** reply from `lib/bot/fallback.dart` (canned slang tips computed from the snapshot). The demo must never show a stack trace or spinner forever.
-- Chat history is kept in memory only, not saved.
+- **Conversation history** (changed 18 Dec, bot teammate): chats are saved in SQLite; the user can reopen, continue or delete them. Only the last 10 messages go to the bot. Add the chat tables to the encrypted backup (`exportData` / `importData` in `lib/db/database.dart`).
 - **Real advice, not just roasts.** Computed in Dart, never by the model (section 3, item 12). The snapshot also carries `free = allowance - total` and `daily_limit = free / days left in the month` (integer PKR, floor). The bot uses it: "survive till month-end: Rs 650/day max".
-- **Deadlines in advice:** the bot mentions upcoming deadlines only when one is within 48 hours or the question is about time (see section 3, item 9). The offline fallback also quotes the next deadline, so airplane-mode demo step 6 keeps the money + deadline link.
+- **No deadlines in the bot** (changed 18 Dec): remove `upcoming` from the snapshot, fallback, chat screen, Worker, prompt and tests.
 - **Slang QA:** by Friday night, run 30+ test prompts through the proxy. Reject replies that use Hindi-only words ("dhanyavaad", "aavashyak", "kripya"; Urdu/Karachi words like "shukriya", "zaroorat" are what we want), are rude about the user, give investment advice, or claim to have set a reminder. Fix the system prompt until they pass.
+
+### 7.4 Account and backup (optional)
+- Sign up, log in, log out, verify email, reset password, back up now, restore, delete account. Nothing else in the app needs a login.
+- The phone derives two values from the password (Argon2id): one is the Supabase login password, the other is the encryption key. The real password never leaves the phone.
+- New passwords need 10+ characters with a capital, a small letter, a number and a special character, and must not be guessable (`lib/models/password.dart`). Logging in does not apply these rules, so older accounts still work.
+- **Logging out backs up, then wipes the phone**, so the next user sees nothing. If the backup fails, ask before losing changes. Logging in on an empty phone restores automatically. Deleting the account keeps the phone's data.
+- **Login comes first** on a fresh or cleared phone, with "Continue without an account" below it; then allowance and nickname. Without a nickname, greetings use the name in the email. The nickname can be changed on the Account page and is saved in that account's backup. Names stay out of AI messages.
+- Verification and reset use a code typed into the app, not a link.
+- **Recovery code:** 20 random characters made on the phone at sign-up and shown once. Supabase stores only the backup key locked with it (`backups.recovery`). Entering it during a password reset moves the old backup to the new password, and the same code keeps working. Without it the old backup cannot be opened, so log out + forgotten password + lost code = data lost. A new code can be made on the Account page.
+- Restore replaces the phone's data after a warning, then reschedules notifications. No merging, no automatic sync.
 
 ## 8. Bot proxy (`worker/`)
 
@@ -176,7 +188,7 @@ test/
 
 - [ ] `flutter analyze` clean, `flutter test` green, app builds (`flutter build apk --debug`).
 - [ ] No money stored or computed as `double`.
-- [ ] No data leaves the phone except the bot snapshot in section 7.3. No new network calls, no analytics.
+- [ ] No data leaves the phone except the bot snapshot in section 7.3 and the encrypted backup in section 7.4. No analytics.
 - [ ] No API key or secret in the app or the repo.
 - [ ] Notifications: scheduled on save, rescheduled on edit, cancelled on delete/done; past times not scheduled.
 - [ ] Bot: offline/timeout falls back to scripted replies; no crash with zero categories or zero allowance.
@@ -200,8 +212,8 @@ test/
 | Thu 10 PM → Fri 8 AM | Scaffold, theme, bottom nav, database, onboarding (allowance), Categories CRUD |
 | Fri | Reminders CRUD + notifications working on a **real phone**; Worker deployed |
 | Fri night | Fallback replies done; slang QA (30+ prompts) |
-| Sat | Bot chat + greeting; home dashboard; Codex UI polish pass |
-| **Sat night** | Full demo run on the **exact demo phone**: all permissions granted, battery optimisation off for the app, notification fires; record a backup screen video |
+| Sat | Accounts + backup, privacy page, conversation history, bot guardrails and evals |
+| **Sat night** | **10 PM: accounts work on the demo phone or are left out.** Full demo run on the **exact demo phone**: all permissions granted, battery optimisation off for the app, notification fires; record a backup screen video. Then the Codex UI pass. |
 | Sun until 4 PM | Bug bash, seed demo data, release APK, rehearse demo |
 | **Sun 4 PM** | **Feature freeze.** Only fixes after this. |
 | Sun 10 PM | Submit |
@@ -215,10 +227,10 @@ Prepared answer to "why type it when Batwa reads SMS?": students' money is mostl
 2. Add Netflix, Spotify, Bykea from quick chips. Home ring fills up.
 3. Bot greets in slang with the real numbers. Ask "Spotify rakhun ya chor dun?" and get an answer that uses the user's own categories.
 4. Add reminder "OS assignment" with the hidden 1-minute lead time; lock the phone; **notification pops up on stage**.
-5. Privacy line (section 3, item 10): "Your data is stored only on your phone. The bot gets just your category costs and upcoming deadline dates, with no name or account, and nothing is saved."
-6. Turn on airplane mode: "and offline mode sends nothing at all". Ask the bot again; it still answers with the real numbers.
+5. Privacy line (section 3, item 10), showing the "Wanna save all this?" card.
+6. No airplane-mode step (dropped 18 Dec). The offline replies stay as a safety net for bad Wi-Fi.
 7. If anything fails live, play the backup video recorded Saturday night.
 
 ## 15. Out of scope (do not build)
 
-Any SMS or email reading, including pasting SMS text (that's Batwa's ground; dropped by council 16 Dec), past-spending charts or history (also Batwa's ground), bank/JazzCash/Easypaisa integration, login or cloud sync, per-transaction expense logs, iOS build, Google Classroom sync, investment advice.
+Any SMS or email reading, including pasting SMS text (that's Batwa's ground; dropped by council 16 Dec), past-spending charts or history (also Batwa's ground), bank/JazzCash/Easypaisa integration, automatic cloud sync, social login, per-transaction expense logs, iOS build, Google Classroom sync, investment advice.

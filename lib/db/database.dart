@@ -97,6 +97,63 @@ class AppDatabase {
     conflictAlgorithm: ConflictAlgorithm.replace,
   );
 
+  Future<void> deleteSetting(String key) async =>
+      (await db).delete('settings', where: 'key = ?', whereArgs: [key]);
+
+  // Account keys (backup_key, backup_seen...) must never go in here.
+  static const _backedUpSettings = ['allowance', 'nickname', 'onboarded'];
+
+  /// Everything a backup holds (AGENTS.md 7.4). New tables go here and in
+  /// [importData].
+  Future<Map<String, Object?>> exportData() async => {
+    'v': 1,
+    'settings': {
+      for (final k in _backedUpSettings) k: ?await getSetting(k),
+    },
+    'categories': [for (final c in await categories()) c.toMap()],
+    'reminders': [for (final r in await reminders()) r.toMap()],
+  };
+
+  /// Replaces all user data, or changes nothing if [data] is not valid.
+  Future<void> importData(Map<String, Object?> data) async {
+    if (data['v'] != 1) throw const FormatException('Unknown backup version');
+    final settings = data['settings'] as Map;
+    final cats = [
+      for (final m in data['categories'] as List) Category.fromMap(m),
+    ];
+    final rems = [
+      for (final m in data['reminders'] as List) Reminder.fromMap(m),
+    ];
+    await (await db).transaction((t) async {
+      await t.delete('categories');
+      await t.delete('reminders');
+      for (final k in _backedUpSettings) {
+        await t.delete('settings', where: 'key = ?', whereArgs: [k]);
+        final value = k == 'onboarded' ? '1' : settings[k] as String?;
+        if (value != null) {
+          await t.insert('settings', {'key': k, 'value': value});
+        }
+      }
+      for (final c in cats) {
+        await t.insert('categories', c.toMap());
+      }
+      for (final r in rems) {
+        // A demo lead would fire 1 minute after the restore.
+        final lead = r.remindBeforeMin == Reminder.demoLead
+            ? 0
+            : r.remindBeforeMin;
+        await t.insert('reminders', r.copyWith(remindBeforeMin: lead).toMap());
+      }
+    });
+  }
+
+  /// Deletes everything on this phone. New tables go here too.
+  Future<void> clearAll() async => (await db).transaction((t) async {
+    for (final table in ['settings', 'categories', 'reminders']) {
+      await t.delete(table);
+    }
+  });
+
   /// Monthly allowance in PKR; 0 when not set yet.
   Future<int> getAllowance() async =>
       int.tryParse(await getSetting('allowance') ?? '') ?? 0;
