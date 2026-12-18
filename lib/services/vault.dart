@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:isolate';
+import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
 
@@ -33,6 +34,55 @@ Future<AccountKeys> deriveKeys(String email, String password) {
 
     return (login: await sub('login'), backup: await sub('backup'));
   });
+}
+
+/// The recovery code does not open this backup.
+class WrongRecoveryCode implements Exception {}
+
+// No I, L, O or U, so a handwritten code is hard to misread.
+const _codeAlphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const _codeLength = 20; // 100 random bits: too many to guess
+
+/// e.g. `7KQ2-M9XD-...`, five groups of four.
+String newRecoveryCode() {
+  final random = Random.secure();
+  final chars = [
+    for (var i = 0; i < _codeLength; i++) _codeAlphabet[random.nextInt(32)],
+  ];
+  return [
+    for (var i = 0; i < _codeLength; i += 4) chars.sublist(i, i + 4).join(),
+  ].join('-');
+}
+
+/// Forgives case, spaces, dashes and lookalikes (O for 0, I or L for 1).
+String _cleanCode(String code) => code
+    .toUpperCase()
+    .replaceAll(RegExp(r'[^A-Z0-9]'), '')
+    .replaceAll('O', '0')
+    .replaceAll(RegExp('[IL]'), '1');
+
+bool looksLikeRecoveryCode(String code) =>
+    _cleanCode(code).length == _codeLength;
+
+Future<String> _recoveryKey(String code) async {
+  final key = await Hkdf(hmac: Hmac.sha256(), outputLength: 32).deriveKey(
+    secretKey: SecretKey(utf8.encode(_cleanCode(code))),
+    nonce: utf8.encode('jebkharch:recovery:v1'),
+  );
+  return base64Encode(await key.extractBytes());
+}
+
+/// Locks the backup key with the code, so it can be stored online.
+Future<String> lockKey(String backupKey, String code) async =>
+    sealBackup({'key': backupKey}, await _recoveryKey(code));
+
+Future<String> unlockKey(String locked, String code) async {
+  try {
+    return (await openBackup(locked, await _recoveryKey(code)))['key']
+        as String;
+  } on WrongBackupKey {
+    throw WrongRecoveryCode();
+  }
 }
 
 final _aes = AesGcm.with256bits();

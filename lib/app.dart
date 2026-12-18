@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'providers/account_provider.dart';
 import 'providers/categories_provider.dart';
 import 'screens/account/account_screen.dart';
+import 'screens/account/recovery_code_screen.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'screens/shell.dart';
 import 'theme.dart';
@@ -27,6 +28,8 @@ class JebKharchApp extends ConsumerWidget {
           error: (_, _) => const Shell(),
           data: (done) {
             if (done) return const Shell();
+            final code = ref.watch(newRecoveryCodeProvider);
+            if (code != null) return RecoveryCodeScreen(code: code);
             final account = ref.watch(accountProvider);
             if (ref.watch(cloudProvider) == null ||
                 ref.watch(skipLoginProvider) ||

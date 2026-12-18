@@ -27,9 +27,9 @@ const _policy = [
     'An account is optional. We store your email, when you sign up and log '
         'in, and one backup of your data with the time it was made. The backup '
         'is locked with your password on your phone before it is uploaded, so '
-        'we can\'t read it. If you forget the password, we can\'t unlock it '
-        'either. Supabase stores this for us in Mumbai, India, and our codes '
-        'are emailed through Gmail.',
+        'we can\'t read it. If you forget the password, only your recovery '
+        'code can open it, and we never see that code. Supabase stores this '
+        'for us in Mumbai, India, and our emails go through Gmail.',
   ),
   (
     'When you ask the bot',

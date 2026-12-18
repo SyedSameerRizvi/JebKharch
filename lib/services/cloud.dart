@@ -93,21 +93,32 @@ class Cloud {
     return row == null ? null : _time(row);
   }
 
-  Future<({String payload, DateTime time})?> download() async {
+  /// `recovery` is the backup key locked with the recovery code.
+  Future<({String payload, String? recovery, DateTime time})?>
+  download() async {
     final row = await _client
         .from('backups')
-        .select('payload, updated_at')
+        .select('payload, recovery, updated_at')
         .maybeSingle()
         .timeout(_limit);
     return row == null
         ? null
-        : (payload: row['payload'] as String, time: _time(row));
+        : (
+            payload: row['payload'] as String,
+            recovery: row['recovery'] as String?,
+            time: _time(row),
+          );
   }
 
-  Future<DateTime> upload(String payload) async => _time(
+  /// Without [recovery] the stored one is kept.
+  Future<DateTime> upload(String payload, {String? recovery}) async => _time(
     await _client
         .from('backups')
-        .upsert({'user_id': _auth.currentUser!.id, 'payload': payload})
+        .upsert({
+          'user_id': _auth.currentUser!.id,
+          'payload': payload,
+          'recovery': ?recovery,
+        })
         .select('updated_at')
         .single()
         .timeout(_limit),

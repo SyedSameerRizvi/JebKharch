@@ -11,6 +11,7 @@ import 'package:jebkharch/providers/bot_provider.dart';
 import 'package:jebkharch/providers/categories_provider.dart';
 import 'package:jebkharch/providers/reminders_provider.dart';
 import 'package:jebkharch/screens/account/account_screen.dart';
+import 'package:jebkharch/screens/account/recovery_code_screen.dart';
 import 'package:jebkharch/services/cloud.dart';
 import 'package:jebkharch/services/vault.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,6 +23,7 @@ class FakeCloud implements Cloud {
   final secrets = <String, String>{};
   final verified = <String>{};
   String? payload;
+  String? recovery;
   DateTime? time;
   bool failSetSecret = false;
   bool offline = false;
@@ -68,8 +70,9 @@ class FakeCloud implements Cloud {
   }
 
   @override
-  Future<DateTime> upload(String p) async {
+  Future<DateTime> upload(String p, {String? recovery}) async {
     if (offline) throw Exception('offline');
+    this.recovery = recovery ?? this.recovery;
     payload = p;
     return time = (time ?? DateTime.utc(2026, 12, 19)).add(
       const Duration(minutes: 1),
@@ -79,8 +82,10 @@ class FakeCloud implements Cloud {
   @override
   Future<DateTime?> backupTime() async => time;
   @override
-  Future<({String payload, DateTime time})?> download() async =>
-      payload == null ? null : (payload: payload!, time: time!);
+  Future<({String payload, String? recovery, DateTime time})?>
+  download() async => payload == null
+      ? null
+      : (payload: payload!, recovery: recovery, time: time!);
   @override
   Future<void> logOut() async => email = null;
   @override
@@ -308,6 +313,118 @@ void main() {
       account().logIn(mail, pass),
       throwsA(isA<AuthException>()),
     );
+  });
+
+  group('recovery code', () {
+    String shownCode() => phone.read(newRecoveryCodeProvider)!;
+
+    Future<String> signUpAndLogOut() async {
+      await addData();
+      await signUp();
+      final code = shownCode();
+      await account().logOut();
+      await account().sendResetCode(mail);
+      return code;
+    }
+
+    Future<void> reset(String password, String code) => account().confirmCode(
+      mail,
+      password,
+      '123456',
+      reset: true,
+      recovery: code,
+    );
+
+    test('codes are random and forgive how they are typed', () async {
+      final code = newRecoveryCode();
+      expect(
+        code,
+        matches(r'^([0-9A-HJKMNP-TV-Z]{4}-){4}[0-9A-HJKMNP-TV-Z]{4}$'),
+      );
+      expect(newRecoveryCode(), isNot(code));
+      expect(looksLikeRecoveryCode('abcd'), isFalse);
+      final key = (await deriveKeys(mail, pass)).backup;
+      final locked = await lockKey(key, '0011-ABCD-ABCD-ABCD-ABCD');
+      expect(await unlockKey(locked, ' oOiL abcdabcdabcdabcd'), key);
+      expect(
+        () => unlockKey(locked, '0011-ABCD-ABCD-ABCD-ABCE'),
+        throwsA(isA<WrongRecoveryCode>()),
+      );
+    });
+
+    test('forgotten password: the code brings the data back, twice', () async {
+      final code = await signUpAndLogOut();
+      expect(cloud.recovery, isNot(contains(code)));
+      await reset('brand new pass', code.toLowerCase());
+      expect(await db.getAllowance(), 25000);
+      expect((await db.categories()).single.name, 'Netflix');
+      expect(phone.read(newRecoveryCodeProvider), isNull); // same code stays
+
+      await account().logOut();
+      await account().sendResetCode(mail);
+      await reset('another new pass', code);
+      expect(await db.getAllowance(), 25000);
+    });
+
+    test('a wrong code changes nothing and can be retried', () async {
+      final code = await signUpAndLogOut();
+      final payload = cloud.payload, secret = cloud.secrets[mail];
+      await expectLater(
+        reset('brand new pass', newRecoveryCode()),
+        throwsA(isA<WrongRecoveryCode>()),
+      );
+      expect(cloud.payload, payload);
+      expect(cloud.secrets[mail], secret);
+      await reset('brand new pass', code); // emailed code is not spent again
+      expect(await db.getAllowance(), 25000);
+    });
+
+    test(
+      'a lost connection after the password change can be retried',
+      () async {
+        final code = await signUpAndLogOut();
+        cloud.offline = true;
+        await expectLater(reset('brand new pass', code), throwsException);
+        cloud.offline = false;
+        await reset('brand new pass', code);
+        expect(await db.getAllowance(), 25000);
+      },
+    );
+
+    test('a new code replaces the old one; a failed one does not', () async {
+      await addData();
+      await signUp();
+      final first = shownCode();
+      cloud.offline = true;
+      await expectLater(account().replaceRecoveryCode(), throwsException);
+      expect(await db.getSetting('backup_recovery'), isNull);
+      cloud.offline = false;
+      final key = (await db.getSetting('backup_key'))!;
+      expect(await unlockKey(cloud.recovery!, first), key);
+
+      await account().replaceRecoveryCode();
+      final second = shownCode();
+      await account().backUp(); // later backups keep the code
+      expect(await unlockKey(cloud.recovery!, second), key);
+      expect(
+        () => unlockKey(cloud.recovery!, first),
+        throwsA(isA<WrongRecoveryCode>()),
+      );
+    });
+
+    testWidgets('the code screen waits until it is saved', (t) async {
+      await t.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(home: RecoveryCodeScreen(code: 'ABCD-EFGH')),
+        ),
+      );
+      expect(find.text('ABCD-EFGH'), findsOneWidget);
+      FilledButton button() => t.widget(find.byType(FilledButton));
+      expect(button().onPressed, isNull);
+      await t.tap(find.byType(Checkbox));
+      await t.pump();
+      expect(button().onPressed, isNotNull);
+    });
   });
 
   test('log out and delete keep the phone data and drop the key', () async {

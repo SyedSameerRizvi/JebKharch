@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import '../../models/password.dart';
 import '../../providers/account_provider.dart';
+import '../../services/vault.dart' show looksLikeRecoveryCode;
 
 enum _Step { signUp, logIn, verify, forgot, reset }
 
@@ -31,6 +32,7 @@ class _AuthFormState extends ConsumerState<AuthForm> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _code = TextEditingController();
+  final _recovery = TextEditingController();
   late _Step _step = widget.logIn ? _Step.logIn : _Step.signUp;
   bool _busy = false;
   bool _show = false;
@@ -40,11 +42,13 @@ class _AuthFormState extends ConsumerState<AuthForm> {
     _email.dispose();
     _password.dispose();
     _code.dispose();
+    _recovery.dispose();
     super.dispose();
   }
 
   void _go(_Step step) {
     _code.clear();
+    _recovery.clear();
     // A new password is typed for a reset, not the forgotten one.
     if (step == _Step.forgot || step == _Step.reset) _password.clear();
     setState(() => _step = step);
@@ -92,6 +96,7 @@ class _AuthFormState extends ConsumerState<AuthForm> {
             password,
             _code.text,
             reset: _step == _Step.reset,
+            recovery: _recovery.text,
           );
       }
     });
@@ -111,8 +116,8 @@ class _AuthFormState extends ConsumerState<AuthForm> {
       _Step.signUp => (
         'Save your data',
         'Your data is locked with this password before it leaves your phone, '
-            'so even we can\'t read it. If you forget the password, we can\'t '
-            'unlock your old backup.',
+            'so even we can\'t read it. You\'ll get a recovery code in case '
+            'you forget the password.',
         'Sign up',
       ),
       _Step.logIn => (
@@ -128,9 +133,8 @@ class _AuthFormState extends ConsumerState<AuthForm> {
       ),
       _Step.forgot => (
         'Reset password',
-        'We\'ll email you a code. A new password can\'t open a backup locked '
-            'with the old one, so if you logged out, that data can\'t be '
-            'recovered.',
+        'We\'ll email you a code. Have your recovery code ready: without it, '
+            'your old backup can\'t be opened.',
         'Send code',
       ),
       _Step.reset => (
@@ -183,6 +187,28 @@ class _AuthFormState extends ConsumerState<AuthForm> {
                   autofillHints: const [AutofillHints.oneTimeCode],
                   decoration: const InputDecoration(labelText: 'Code'),
                   validator: validateCode,
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (_step == _Step.reset) ...[
+                TextFormField(
+                  key: const ValueKey('recovery'),
+                  controller: _recovery,
+                  enabled: !_busy,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(
+                    labelText: 'Recovery code (optional)',
+                    hintText: 'XXXX-XXXX-XXXX-XXXX-XXXX',
+                    helperText: 'Without it, your old backup can\'t be opened.',
+                    helperMaxLines: 3,
+                    errorMaxLines: 3,
+                  ),
+                  validator: (v) =>
+                      (v ?? '').trim().isEmpty || looksLikeRecoveryCode(v!)
+                      ? null
+                      : 'The recovery code has 20 letters and numbers.',
                 ),
                 const SizedBox(height: 12),
               ],

@@ -36,6 +36,17 @@ class SkipLogin extends Notifier<bool> {
   void set(bool skip) => state = skip;
 }
 
+/// A code just made and not yet saved by the user. In memory only.
+final newRecoveryCodeProvider = NotifierProvider<NewRecoveryCode, String?>(
+  NewRecoveryCode.new,
+);
+
+class NewRecoveryCode extends Notifier<String?> {
+  @override
+  String? build() => null;
+  void set(String? code) => state = code;
+}
+
 /// `rizvi.sameer99@gmail.com` -> `Rizvi`; null if nothing readable is left.
 String? nameFromEmail(String? email) {
   final parts = (email ?? '').split('@').first.split(RegExp(r'[^A-Za-z]+'));
@@ -91,12 +102,14 @@ class AccountNotifier extends AsyncNotifier<String?> {
     await _cloud.signUp(normalizeEmail(email), keys.login);
   }
 
-  /// Finishes sign-up ([reset] false) or a password reset ([reset] true).
+  /// Finishes sign-up ([reset] false) or a password reset ([reset] true). With
+  /// [recovery] a reset also moves the old backup to the new password.
   Future<void> confirmCode(
     String email,
     String password,
     String code, {
     required bool reset,
+    String recovery = '',
   }) async {
     final mail = normalizeEmail(email);
     final keys = await deriveKeys(mail, password);
@@ -105,11 +118,31 @@ class AccountNotifier extends AsyncNotifier<String?> {
       await _cloud.verifyCode(mail, code.trim(), reset: reset);
       _verified = step;
     }
+    // Open the old backup before changing anything, so a wrong recovery code
+    // can be corrected and tried again.
+    Map<String, Object?>? old;
+    if (recovery.trim().isNotEmpty) {
+      final backup = await _cloud.download();
+      final locked = backup?.recovery;
+      if (backup == null || locked == null) throw WrongRecoveryCode();
+      old = await openBackup(backup.payload, await unlockKey(locked, recovery));
+    }
     // Also on sign-up: Supabase keeps the first password if someone signs up
     // twice before verifying, and login must match the backup key.
     await _cloud.setSecret(keys.login);
     if (reset) await _quietly(_cloud.logOutOtherPhones);
+    if (old != null) {
+      await _cloud.upload(
+        await sealBackup(old, keys.backup),
+        recovery: await lockKey(keys.backup, recovery), // same code still works
+      );
+    }
     _verified = null;
+    if (old == null) {
+      final code = newRecoveryCode();
+      await _db.setSetting('backup_recovery', await lockKey(keys.backup, code));
+      ref.read(newRecoveryCodeProvider.notifier).set(code);
+    }
     await _enter(keys);
     if (!reset && await _db.isOnboarded()) await _quietly(backUp);
   }
@@ -159,8 +192,28 @@ class AccountNotifier extends AsyncNotifier<String?> {
     final key = (await _db.getSetting('backup_key'))!;
     final time = await _cloud.upload(
       await sealBackup(await _db.exportData(), key),
+      recovery: await _db.getSetting('backup_recovery'),
     );
+    // Sent once. Sending it again could undo a newer code from another phone.
+    await _db.deleteSetting('backup_recovery');
     await _seen(time);
+  }
+
+  /// Replaces the recovery code and backs up, so both always match.
+  Future<void> replaceRecoveryCode() async {
+    final key = (await _db.getSetting('backup_key'))!;
+    final code = newRecoveryCode();
+    final before = await _db.getSetting('backup_recovery');
+    await _db.setSetting('backup_recovery', await lockKey(key, code));
+    try {
+      await backUp();
+    } catch (_) {
+      before == null
+          ? await _db.deleteSetting('backup_recovery')
+          : await _db.setSetting('backup_recovery', before);
+      rethrow;
+    }
+    ref.read(newRecoveryCodeProvider.notifier).set(code);
   }
 
   /// Replaces everything on this phone with the cloud backup.
@@ -195,6 +248,7 @@ class AccountNotifier extends AsyncNotifier<String?> {
     ref.invalidate(botConsentProvider);
     ref.invalidate(backupCardHiddenProvider);
     ref.invalidate(skipLoginProvider);
+    ref.invalidate(newRecoveryCodeProvider);
     ref.invalidateSelf();
     await future;
   }
@@ -241,6 +295,7 @@ class AccountNotifier extends AsyncNotifier<String?> {
 
   Future<void> _leave() async {
     await _db.deleteSetting('backup_key');
+    await _db.deleteSetting('backup_recovery');
     await _db.deleteSetting('backup_seen');
     ref.invalidateSelf();
     await future;
@@ -269,6 +324,10 @@ String accountError(Object e) {
   debugPrint('Account error: ${e.runtimeType}');
   return switch (e) {
     AccountExists() => 'Is email ka account pehle se hai. Log in karo.',
+    WrongRecoveryCode() =>
+      'Recovery code ghalat hai. Check karo, ya khali chor do.',
+    UnseenBackup() =>
+      'Your account has a different backup. Restore it or back up first.',
     NoBackup() => 'Abhi koi backup nahi hai.',
     WrongBackupKey() =>
       'This backup was locked with an older password, so it can\'t be opened. '

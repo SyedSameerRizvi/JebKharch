@@ -4,6 +4,21 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 
 ---
 
+## 18 Dec — `feat/recovery-code`: forgotten password no longer loses data (Claude)
+
+**Branch:** `feat/recovery-code`, on top of `feat/privacy`. It contains all the account work, so reviewing and merging this one is enough.
+
+### Done
+- A recovery code is shown once after sign-up. Entering it when resetting a password opens the old backup and re-locks it with the new password. A wrong code changes nothing and can be corrected.
+- Account page > Recovery code makes a new one. **Accounts made before this need to do that once.**
+- Live database: `backups.recovery` added (`supabase/migrations/`). Supabase stores the backup key locked with the code, never the code.
+- `flutter analyze` clean, `flutter test` 86/86.
+
+### How to test on a phone
+Sign up > save the code > finish setup > log out > Forgot password > emailed code + recovery code + new password. The old kharcha should come back.
+
+---
+
 ## 18 Dec — `feat/privacy`: policy, bot consent, clear phone (Claude)
 
 **Branch:** `feat/privacy`, on top of `feat/accounts`. Merge accounts first.

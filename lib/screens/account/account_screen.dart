@@ -8,6 +8,7 @@ import '../../providers/reminders_provider.dart' show databaseProvider;
 import '../privacy/privacy_screen.dart';
 import '../shell.dart' show tabProvider;
 import 'auth_form.dart';
+import 'recovery_code_screen.dart';
 
 void openAccount(BuildContext context, {bool logIn = false}) => Navigator.of(
   context,
@@ -21,23 +22,28 @@ class AccountScreen extends ConsumerWidget {
   final bool logIn;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Account'),
-      actions: const [_PrivacyButton()],
-    ),
-    body: SafeArea(
-      child: ref
-          .watch(accountProvider)
-          .when(
-            skipLoadingOnReload: true,
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Center(child: Text(accountError(e))),
-            data: (email) =>
-                email == null ? AuthForm(logIn: logIn) : _Backup(email: email),
-          ),
-    ),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final code = ref.watch(newRecoveryCodeProvider);
+    if (code != null) return RecoveryCodeScreen(code: code);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Account'),
+        actions: const [_PrivacyButton()],
+      ),
+      body: SafeArea(
+        child: ref
+            .watch(accountProvider)
+            .when(
+              skipLoadingOnReload: true,
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => Center(child: Text(accountError(e))),
+              data: (email) => email == null
+                  ? AuthForm(logIn: logIn)
+                  : _Backup(email: email),
+            ),
+      ),
+    );
+  }
 }
 
 class _PrivacyButton extends StatelessWidget {
@@ -161,6 +167,24 @@ class _BackupState extends ConsumerState<_Backup> {
     );
   }
 
+  Future<void> _newCode() async {
+    final yes = await _confirm(
+      'Make a new recovery code?',
+      'It opens your backup if you forget your password. An older code stops '
+          'working. This also backs up your data now.',
+      'Make code',
+    );
+    if (!yes || !mounted) return;
+    ScaffoldMessenger.of(context).clearSnackBars();
+    try {
+      await _run(_account.replaceRecoveryCode, null);
+    } on UnseenBackup catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(accountError(e))));
+    }
+  }
+
   Future<void> _restore() async {
     final yes = await _confirm(
       'Restore backup?',
@@ -175,8 +199,8 @@ class _BackupState extends ConsumerState<_Backup> {
     final yes = await _confirm(
       'Log out?',
       'We back up your data, then clear it from this phone. Log in again to '
-          'get it back.\n\nMake sure you know your password. Without it, nobody '
-          'can open your backup, not even us.',
+          'get it back.\n\nMake sure you know your password. Without it '
+          'or your recovery code, nobody can open your backup, not even us.',
       'Log out',
     );
     if (!yes || !mounted) return;
@@ -237,6 +261,14 @@ class _BackupState extends ConsumerState<_Backup> {
           trailing: const Icon(Icons.edit_outlined),
           enabled: !_busy,
           onTap: _editNickname,
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Recovery code'),
+          subtitle: const Text('Opens your backup if you forget your password'),
+          trailing: const Icon(Icons.key_outlined),
+          enabled: !_busy,
+          onTap: _newCode,
         ),
         const SizedBox(height: 8),
         Text(

@@ -74,7 +74,7 @@ Do not add packages beyond this list without a one-line reason in the PR.
 ```sql
 CREATE TABLE settings   (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- keys: allowance (int PKR), nickname (optional, for greeting), onboarded ('1')
--- account keys, never backed up: backup_key, backup_seen, backup_card_hidden
+-- account keys, never backed up: backup_key, backup_seen, backup_recovery, backup_card_hidden, bot_consent
 
 CREATE TABLE categories (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -94,7 +94,7 @@ CREATE TABLE reminders (
 );
 ```
 
-Cloud (Supabase, `supabase/migrations/`): one table, `backups(user_id, payload, updated_at)`. `payload` is ciphertext. Row-level security limits each user to their own row.
+Cloud (Supabase, `supabase/migrations/`): one table, `backups(user_id, payload, recovery, updated_at)`. `payload` and `recovery` are ciphertext. Row-level security limits each user to their own row.
 
 Money is always **integer rupees**. Never use `double` for money.
 
@@ -146,7 +146,7 @@ Money is always **integer rupees**. Never use `double` for money.
 - **Logging out backs up, then wipes the phone**, so the next user sees nothing. If the backup fails, ask before losing changes. Logging in on an empty phone restores automatically. Deleting the account keeps the phone's data.
 - **Login comes first** on a fresh or cleared phone, with "Continue without an account" below it; then allowance and nickname. Without a nickname, greetings use the name in the email. The nickname can be changed on the Account page and is saved in that account's backup. Names stay out of AI messages.
 - Verification and reset use a code typed into the app, not a link.
-- **Resetting a password does not unlock the old backup.** Log out wipes the phone, so log out + forgotten password = data lost. The log out and reset screens warn about this.
+- **Recovery code:** 20 random characters made on the phone at sign-up and shown once. Supabase stores only the backup key locked with it (`backups.recovery`). Entering it during a password reset moves the old backup to the new password, and the same code keeps working. Without it the old backup cannot be opened, so log out + forgotten password + lost code = data lost. A new code can be made on the Account page.
 - Restore replaces the phone's data after a warning, then reschedules notifications. No merging, no automatic sync.
 
 ## 8. Bot proxy (`worker/`)
