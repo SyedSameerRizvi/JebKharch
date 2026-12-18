@@ -1,7 +1,7 @@
 import '../models/category.dart';
-import '../models/reminder.dart';
 
-/// Everything the bot may know about the user (AGENTS.md 3.9, 7.3).
+/// Everything the bot may know about the user (AGENTS.md 3.9, 7.3): kharcha
+/// only, never reminders.
 /// Built fresh from the database before every message, so the bot always
 /// works from the user's latest kharchay. All rupee math happens here; the
 /// LLM only quotes these numbers (AGENTS.md 3.12).
@@ -9,14 +9,12 @@ class BotSnapshot {
   BotSnapshot({
     required this.allowance,
     required List<Category> categories,
-    required this.upcoming,
     required this.daysLeft,
   }) : categories = [...categories]
          ..sort((a, b) => b.monthlyCost.compareTo(a.monthlyCost));
 
   final int allowance;
   final List<Category> categories; // most expensive first
-  final List<Map<String, String>> upcoming; // kind + due only, never titles
   final int daysLeft; // including today
 
   int get total => categories.fold(0, (sum, c) => sum + c.monthlyCost);
@@ -51,19 +49,16 @@ class BotSnapshot {
     'over_budget_by': overBy,
     'days_left': daysLeft,
     'daily_limit': dailyLimit,
-    'upcoming': upcoming,
   };
 }
 
 BotSnapshot buildSnapshot({
   required int allowance,
   required List<Category> categories,
-  required List<Reminder> reminders,
   required DateTime now,
 }) => BotSnapshot(
   allowance: allowance < 0 ? 0 : allowance,
   categories: categories,
-  upcoming: upcomingForBot(reminders, now),
   // Day 0 of next month = last day of this month.
   daysLeft: DateTime(now.year, now.month + 1, 0).day - now.day + 1,
 );

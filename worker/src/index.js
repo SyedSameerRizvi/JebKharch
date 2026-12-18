@@ -80,8 +80,13 @@ export default {
       return json({ error: "unsupported media type" }, 415);
     }
 
-    const raw = await req.text();
-    if (raw.length > MAX_BODY) return json({ error: "too large" }, 413);
+    // Cap in UTF-8 bytes, not JS chars (Urdu/emoji are 2-4 bytes each).
+    if (Number(req.headers.get("content-length")) > MAX_BODY) {
+      return json({ error: "too large" }, 413);
+    }
+    const buf = await req.arrayBuffer();
+    if (buf.byteLength > MAX_BODY) return json({ error: "too large" }, 413);
+    const raw = new TextDecoder().decode(buf);
     let body;
     try {
       body = JSON.parse(raw);

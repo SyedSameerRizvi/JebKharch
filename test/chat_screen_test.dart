@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,7 +39,8 @@ class _Database extends AppDatabase {
   Future<int> getAllowance() async => allowance;
 
   @override
-  Future<List<Category>> categories() async => [...cats];
+  Future<List<Category>> categories() async =>
+      broken ? throw Exception('db') : [...cats];
 
   @override
   Future<void> updateCategory(Category c) async =>
@@ -52,22 +54,41 @@ class _Database extends AppDatabase {
   }
 
   @override
-  Future<List<Reminder>> reminders() async =>
-      broken ? throw Exception('db') : [];
+  Future<List<Reminder>> reminders() async => [
+    Reminder(
+      id: 1,
+      title: 'Ammi hospital bill',
+      dueAt: DateTime.now().add(const Duration(days: 1)),
+    ),
+  ];
 
   @override
   Future<List<ChatEntry>> messages() async => [...saved];
 
   @override
-  Future<void> insertMessage(String role, String content, DateTime now) async =>
-      saved.add((role: role, content: content, createdAt: now));
+  Future<void> insertMessages(List<ChatEntry> turn) async {
+    turns.add(turn.length);
+    saved.addAll(turn);
+  }
 
+  /// Size of each saved turn: one call per whole turn.
+  final turns = <int>[];
+
+  bool failClear = false;
   @override
-  Future<void> clearMessages() async => saved.clear();
+  Future<void> clearMessages() async =>
+      failClear ? throw Exception('db') : saved.clear();
+
+  final settings = <String, String>{};
+  @override
+  Future<String?> getSetting(String key) async => settings[key];
+  @override
+  Future<void> setSetting(String key, String value) async =>
+      settings[key] = value;
 }
 
 class _SlowBot extends BotService {
-  _SlowBot() : super(url: '');
+  _SlowBot({super.url = ''});
 
   final response = Completer<String>();
   final questions = <String>[];
@@ -86,11 +107,12 @@ Future<_SlowBot> _open(
   double scale = 1,
   int allowance = 25000,
   _Database? database,
+  String url = '',
 }) async {
   tester.view.physicalSize = const Size(360, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final bot = _SlowBot();
+  final bot = _SlowBot(url: url);
   final db = database ?? _Database(allowance: allowance);
   await tester.pumpWidget(
     ProviderScope(
@@ -115,6 +137,44 @@ Future<_SlowBot> _open(
 }
 
 void main() {
+  testWidgets('nothing is sent online before the user agrees', (t) async {
+    final bot = await _open(t, url: 'https://bot.test');
+    Future<void> ask(String q) async {
+      await t.enterText(find.byType(TextField), q);
+      await t.pump();
+      await t.tap(find.byTooltip('Send'));
+      await t.pumpAndSettle();
+    }
+
+    await ask('Bykea rakhun?');
+    expect(find.text('Use AI replies?'), findsOneWidget);
+    expect(bot.questions, isEmpty);
+    await t.tap(find.text('No, stay offline'));
+    await t.pumpAndSettle();
+    expect(bot.questions, isEmpty);
+    expect(find.text('Bykea rakhun?'), findsOneWidget);
+    expect(find.text('Offline mode'), findsOneWidget);
+
+    await ask('Aur ab?'); // asked once, still offline
+    expect(find.text('Use AI replies?'), findsNothing);
+    expect(bot.questions, isEmpty);
+  });
+
+  testWidgets('agreeing sends the message', (t) async {
+    final bot = await _open(t, url: 'https://bot.test');
+    await t.enterText(find.byType(TextField), 'Bykea rakhun?');
+    await t.pump();
+    await t.tap(find.byTooltip('Send'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Use AI'));
+    await t.pump(const Duration(seconds: 1));
+    await t.pump();
+    expect(bot.questions, ['Bykea rakhun?']);
+    bot.response.complete('Rakh le');
+    await t.pumpAndSettle();
+    expect(find.text('Rakh le'), findsOneWidget);
+  });
+
   testWidgets('missing allowance opens Kharcha without sending a message', (
     tester,
   ) async {
@@ -148,7 +208,6 @@ void main() {
         categories: [
           Category(name: 'Bykea', monthlyCost: 4000, createdAt: DateTime(2026)),
         ],
-        upcoming: const [],
         daysLeft: 1,
       );
       await tester.pumpWidget(
@@ -306,6 +365,7 @@ void main() {
                 role: i.isEven ? 'user' : 'assistant',
                 content: 'm$i',
                 createdAt: DateTime(2026, 12, 18),
+                local: false,
               ),
           ],
         );
@@ -339,10 +399,16 @@ void main() {
             role: 'assistant',
             content: 'Earlier',
             createdAt: DateTime(today.year - 2, 12, 18),
+            local: false,
           ),
-          (role: 'assistant', content: 'Yesterday', createdAt: yesterday),
-          (role: 'user', content: 'Question', createdAt: today),
-          (role: 'assistant', content: 'Today', createdAt: today),
+          (
+            role: 'assistant',
+            content: 'Yesterday',
+            createdAt: yesterday,
+            local: false,
+          ),
+          (role: 'user', content: 'Question', createdAt: today, local: false),
+          (role: 'assistant', content: 'Today', createdAt: today, local: false),
         ],
       );
       await _open(tester, database: db);
@@ -356,7 +422,12 @@ void main() {
     ) async {
       final db = _Database(
         saved: [
-          (role: 'assistant', content: 'Keep this', createdAt: DateTime.now()),
+          (
+            role: 'assistant',
+            content: 'Keep this',
+            createdAt: DateTime.now(),
+            local: false,
+          ),
         ],
       );
       await _open(tester, database: db, scale: 2);
@@ -377,11 +448,13 @@ void main() {
             role: 'user',
             content: 'Netflix chor dun?',
             createdAt: DateTime.now(),
+            local: false,
           ),
           (
             role: 'assistant',
             content: 'Haan bhai, Rs 1,100 bachenge',
             createdAt: DateTime.now(),
+            local: false,
           ),
         ],
       );
@@ -409,7 +482,12 @@ void main() {
       () async {
         final db = _Database(
           saved: [
-            (role: 'user', content: 'cut off', createdAt: DateTime.now()),
+            (
+              role: 'user',
+              content: 'cut off',
+              createdAt: DateTime.now(),
+              local: false,
+            ),
           ],
         );
         final bot = _SlowBot()..response.complete('Rs 650/day max');
@@ -446,6 +524,139 @@ void main() {
       await c.read(chatProvider.notifier).send('hi');
       expect(c.read(chatProvider).last.content, startsWith('Uff'));
       expect(db.saved, isEmpty);
+    });
+
+    test('the snapshot never carries reminders, even when the DB has them',
+        () async {
+      final db = _Database();
+      expect(await db.reminders(), isNotEmpty);
+      final json = (await loadSnapshot(db)).toJson();
+      expect(json.containsKey('upcoming'), isFalse);
+      expect(jsonEncode(json), isNot(contains('Ammi')));
+    });
+  });
+
+  group('Codex review fixes', () {
+    (ProviderContainer, _SlowBot) container(_Database db, [String? reply]) {
+      final bot = _SlowBot();
+      if (reply != null) bot.response.complete(reply);
+      final c = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          botServiceProvider.overrideWithValue(bot),
+        ],
+      );
+      addTearDown(c.dispose);
+      return (c, bot);
+    }
+
+    test(
+      'add-expense turns never reach the bot, even after a restart',
+      () async {
+        final db = _Database();
+        final (c, bot) = container(db, 'Rs 650/day max');
+        final chat = c.read(chatProvider.notifier);
+        await chat.send('new kharcha add kro 2000 turf ka');
+        expect(bot.questions, isEmpty);
+        await chat.cancel();
+        await chat.send('Daily limit?');
+        expect(bot.sent, [(role: 'user', content: 'Daily limit?')]);
+        expect(
+          [for (final m in db.saved) m.local],
+          [true, true, true, false, false],
+        );
+
+        // Restart: the saved local turn is still excluded.
+        final (c2, bot2) = container(db, 'OK');
+        c2.read(chatProvider);
+        await Future<void>.delayed(Duration.zero);
+        await c2.read(chatProvider.notifier).send('Aur?');
+        expect(bot2.sent, [
+          (role: 'user', content: 'Daily limit?'),
+          (role: 'assistant', content: 'Rs 650/day max'),
+          (role: 'user', content: 'Aur?'),
+        ]);
+      },
+    );
+
+    test('an unanswered proposal is never saved', () async {
+      final db = _Database();
+      final (c, _) = container(db, 'OK');
+      final chat = c.read(chatProvider.notifier);
+      await chat.send('bykea mein 500 add kar');
+      expect(db.saved, isEmpty);
+      await chat.send('hi'); // moves on: the proposal expires
+      expect(c.read(pendingActionProvider), isNull);
+      expect([for (final m in db.saved) m.content], ['hi', 'OK']);
+    });
+
+    test('a cost changed in Kharcha asks again instead of saving', () async {
+      final db = _Database(); // Bykea Rs 4,000
+      final (c, _) = container(db);
+      final chat = c.read(chatProvider.notifier);
+      await chat.send('bykea mein 500 add kar');
+      db.cats[0] = db.cats[0].copyWith(monthlyCost: 4200);
+      await chat.confirm();
+      expect(db.cats[0].monthlyCost, 4200); // not saved yet
+      expect(c.read(chatProvider).last.content, contains('Rs 4,700'));
+      await chat.confirm();
+      expect(db.cats[0].monthlyCost, 4700);
+      expect(db.turns, [4]); // command, proposal, new proposal, done
+      expect(db.saved.every((m) => m.local), isTrue);
+    });
+
+    test('a failed clear keeps the chat and says so', () async {
+      final db = _Database(
+        saved: [
+          (
+            role: 'assistant',
+            content: 'keep',
+            createdAt: DateTime(2026),
+            local: false,
+          ),
+        ],
+      )..failClear = true;
+      final (c, _) = container(db);
+      c.read(chatProvider);
+      await Future<void>.delayed(Duration.zero);
+      await c.read(chatProvider.notifier).clear();
+      expect(c.read(chatProvider).first.content, 'keep');
+      expect(c.read(chatProvider).last.content, startsWith('Chat clear nahi'));
+      expect(db.saved, hasLength(1));
+    });
+
+    test('a reply that lands after clear is dropped', () async {
+      final db = _Database();
+      final (c, bot) = container(db);
+      final chat = c.read(chatProvider.notifier);
+      final sending = chat.send('Daily limit?');
+      await Future<void>.delayed(Duration.zero);
+      await chat.clear();
+      bot.response.complete('late');
+      await sending;
+      expect(c.read(chatProvider), isEmpty);
+      expect(db.saved, isEmpty);
+    });
+
+    test('memory is capped at 500 and each turn is one write', () async {
+      final db = _Database(
+        saved: [
+          for (var i = 0; i < 500; i++)
+            (
+              role: i.isEven ? 'user' : 'assistant',
+              content: 'm$i',
+              createdAt: DateTime(2026),
+              local: false,
+            ),
+        ],
+      );
+      final (c, _) = container(db, 'OK');
+      c.read(chatProvider);
+      await Future<void>.delayed(Duration.zero);
+      await c.read(chatProvider.notifier).send('Daily limit?');
+      expect(c.read(chatProvider), hasLength(AppDatabase.maxMessages));
+      expect(c.read(chatProvider).last.content, 'OK');
+      expect(db.turns, [2]);
     });
   });
 }

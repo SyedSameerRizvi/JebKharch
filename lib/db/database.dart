@@ -13,7 +13,8 @@ class AppDatabase {
   Future<Database>? _db;
   Future<Database> get db => _db ??= _open();
 
-  /// Bot chat history (v2). Stays on the phone; only the last 10 are sent.
+  /// Bot chat history (v2; v3 adds `local`). Stays on the phone; only the
+  /// last 10 non-local messages are sent.
   static const _messagesTable = '''
     CREATE TABLE messages (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -21,16 +22,20 @@ class AppDatabase {
       content TEXT NOT NULL,
       created_at INTEGER NOT NULL
     )''';
+  static const _addLocal =
+      'ALTER TABLE messages ADD COLUMN local INTEGER NOT NULL DEFAULT 0';
   static const maxMessages = 500;
 
   Future<Database> _open() async => openDatabase(
     '${await getDatabasesPath()}/jebkharch.db',
-    version: 2,
+    version: 3,
     onUpgrade: (db, oldVersion, _) async {
       if (oldVersion < 2) await db.execute(_messagesTable);
+      if (oldVersion < 3) await db.execute(_addLocal);
     },
     onCreate: (db, _) async {
       await db.execute(_messagesTable);
+      await db.execute(_addLocal);
       await db.execute(
         'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
       );
@@ -113,6 +118,86 @@ class AppDatabase {
     conflictAlgorithm: ConflictAlgorithm.replace,
   );
 
+  Future<void> deleteSetting(String key) async =>
+      (await db).delete('settings', where: 'key = ?', whereArgs: [key]);
+
+  // Account keys (backup_key, backup_seen...) must never go in here.
+  static const _backedUpSettings = ['allowance', 'nickname', 'onboarded'];
+
+  /// Everything a backup holds (AGENTS.md 7.4). New tables go here and in
+  /// [importData].
+  Future<Map<String, Object?>> exportData() async => {
+    'v': 1,
+    'settings': {for (final k in _backedUpSettings) k: ?await getSetting(k)},
+    'categories': [for (final c in await categories()) c.toMap()],
+    'reminders': [for (final r in await reminders()) r.toMap()],
+    // Bot chat (AGENTS.md 7.3): newest 500, oldest first.
+    'messages': [
+      for (final m in await messages())
+        {
+          'role': m.role,
+          'content': m.content,
+          'created_at': m.createdAt.millisecondsSinceEpoch,
+          'local': m.local ? 1 : 0,
+        },
+    ],
+  };
+
+  /// Replaces all user data, or changes nothing if [data] is not valid.
+  Future<void> importData(Map<String, Object?> data) async {
+    if (data['v'] != 1) throw const FormatException('Unknown backup version');
+    final settings = data['settings'] as Map;
+    final cats = [
+      for (final m in data['categories'] as List) Category.fromMap(m),
+    ];
+    final rems = [
+      for (final m in data['reminders'] as List) Reminder.fromMap(m),
+    ];
+    // Backups made before chat history have no 'messages': restore none.
+    final msgs = [
+      for (final m in (data['messages'] as List?) ?? const [])
+        {
+          'role': m['role'] as String,
+          'content': m['content'] as String,
+          'created_at': m['created_at'] as int,
+          'local': m['local'] == 1 ? 1 : 0,
+        },
+    ];
+    await (await db).transaction((t) async {
+      await t.delete('categories');
+      await t.delete('reminders');
+      await t.delete('messages');
+      // The table's role CHECK rejects a bad row and rolls everything back.
+      for (final m in msgs) {
+        await t.insert('messages', m);
+      }
+      for (final k in _backedUpSettings) {
+        await t.delete('settings', where: 'key = ?', whereArgs: [k]);
+        final value = k == 'onboarded' ? '1' : settings[k] as String?;
+        if (value != null) {
+          await t.insert('settings', {'key': k, 'value': value});
+        }
+      }
+      for (final c in cats) {
+        await t.insert('categories', c.toMap());
+      }
+      for (final r in rems) {
+        // A demo lead would fire 1 minute after the restore.
+        final lead = r.remindBeforeMin == Reminder.demoLead
+            ? 0
+            : r.remindBeforeMin;
+        await t.insert('reminders', r.copyWith(remindBeforeMin: lead).toMap());
+      }
+    });
+  }
+
+  /// Deletes everything on this phone. New tables go here too.
+  Future<void> clearAll() async => (await db).transaction((t) async {
+    for (final table in ['settings', 'categories', 'reminders', 'messages']) {
+      await t.delete(table);
+    }
+  });
+
   /// Monthly allowance in PKR; 0 when not set yet.
   Future<int> getAllowance() async =>
       int.tryParse(await getSetting('allowance') ?? '') ?? 0;
@@ -141,24 +226,29 @@ class AppDatabase {
               createdAt: DateTime.fromMillisecondsSinceEpoch(
                 m['created_at'] as int,
               ),
+              local: m['local'] == 1,
             ),
           )
           .toList();
 
-  /// Saves one chat turn and drops rows beyond the newest [maxMessages].
-  Future<void> insertMessage(String role, String content, DateTime now) async {
-    final d = await db;
-    await d.insert('messages', {
-      'role': role,
-      'content': content,
-      'created_at': now.millisecondsSinceEpoch,
-    });
-    await d.delete(
-      'messages',
-      where: 'id NOT IN (SELECT id FROM messages ORDER BY id DESC LIMIT ?)',
-      whereArgs: [maxMessages],
-    );
-  }
+  /// Saves one whole chat turn atomically (all rows or none) and drops rows
+  /// beyond the newest [maxMessages].
+  Future<void> insertMessages(List<ChatEntry> turn) async =>
+      (await db).transaction((t) async {
+        for (final m in turn) {
+          await t.insert('messages', {
+            'role': m.role,
+            'content': m.content,
+            'created_at': m.createdAt.millisecondsSinceEpoch,
+            'local': m.local ? 1 : 0,
+          });
+        }
+        await t.delete(
+          'messages',
+          where: 'id NOT IN (SELECT id FROM messages ORDER BY id DESC LIMIT ?)',
+          whereArgs: [maxMessages],
+        );
+      });
 
   Future<void> clearMessages() async => (await db).delete('messages');
 }

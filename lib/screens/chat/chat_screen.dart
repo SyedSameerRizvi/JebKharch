@@ -3,10 +3,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../bot/greetings.dart';
 import '../../bot/snapshot.dart';
+import '../../providers/account_provider.dart';
 import '../../providers/bot_provider.dart';
 import '../../providers/categories_provider.dart';
 import '../../providers/reminders_provider.dart';
+import '../account/account_screen.dart';
 import '../categories/categories_screen.dart';
+import '../privacy/privacy_screen.dart';
 import 'budget_summary.dart';
 import 'pocket_avatar.dart';
 
@@ -28,10 +31,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     super.dispose();
   }
 
-  void _send([String? suggestion]) {
+  Future<void> _send([String? suggestion]) async {
     final chat = ref.read(chatProvider.notifier);
     final text = (suggestion ?? _input.text).trim();
     if (chat.waiting || text.isEmpty) return;
+    if (ref.read(botServiceProvider).url.isNotEmpty &&
+        await ref.read(botConsentProvider.future) == null) {
+      if (!mounted) return;
+      final yes = await askBotConsent(context);
+      if (yes == null || !mounted) return;
+      await ref.read(botConsentProvider.notifier).set(yes);
+      if (!mounted || chat.waiting) return;
+    }
     ref.invalidate(snapshotProvider);
     chat.send(text);
     if (suggestion == null) _input.clear();
@@ -76,7 +87,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final messages = ref.watch(chatProvider);
     final waiting = ref.read(chatProvider.notifier).waiting;
     final snapshot = ref.watch(snapshotProvider);
-    final local = ref.watch(botServiceProvider).url.isEmpty;
+    final name = ref.watch(displayNameProvider);
+    final local =
+        ref.watch(botServiceProvider).url.isEmpty ||
+        ref.watch(botConsentProvider).value != true;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final pending = ref.watch(pendingActionProvider);
@@ -124,6 +138,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ),
             icon: const Icon(Icons.delete_outline_rounded),
           ),
+          const AccountButton(),
         ],
       ),
       body: SafeArea(
@@ -165,6 +180,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       ),
                       data: (s) => _Intro(
                         s: s,
+                        name: name,
                         showPrompts: messages.isEmpty,
                         local: local,
                         onPrompt: _send,
@@ -424,11 +440,13 @@ class _ConfirmCard extends StatelessWidget {
 class _Intro extends StatelessWidget {
   const _Intro({
     required this.s,
+    required this.name,
     required this.showPrompts,
     required this.local,
     required this.onPrompt,
   });
   final BotSnapshot s;
+  final String? name;
   final bool showPrompts;
   final bool local;
   final ValueChanged<String> onPrompt;
@@ -441,7 +459,7 @@ class _Intro extends StatelessWidget {
       children: [
         BudgetSummary(snapshot: s),
 
-        _Bubble(text: greeting(s)),
+        _Bubble(text: greeting(s, nickname: name)),
         if (showPrompts) ...[
           const SizedBox(height: 24),
           if (s.allowance == 0 || s.categories.isEmpty)
@@ -460,7 +478,6 @@ class _Intro extends StatelessWidget {
             if (s.allowance > 0) 'Daily limit kya hai?',
             if (s.categories.isNotEmpty)
               '${s.categories.first.name} rakhun ya chor dun?',
-            if (s.upcoming.isNotEmpty) 'Next deadline kab hai?',
           ])
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
@@ -480,7 +497,7 @@ class _Intro extends StatelessWidget {
               ),
             ),
           Text(
-            local ? 'This chat stays on your phone.' : 'Chat is saved on this phone. The AI gets up to 10 recent messages, your budget, and deadline types and times. Reminder titles stay private.',
+            local ? 'This chat stays on your phone.' : 'Chat is saved on this phone. The AI gets up to 10 recent messages and your budget. Reminders stay private.',
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: colors.onSurfaceVariant),
           ),

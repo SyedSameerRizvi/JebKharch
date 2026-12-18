@@ -23,13 +23,8 @@ const KEY = readKey();
 
 // Karachi = UTC+5, no DST. Shift and read UTC fields.
 const pk = (ms) => new Date(ms + 5 * 3_600_000);
-const pad = (n) => String(n).padStart(2, "0");
-const pkDue = (ms) => {
-  const d = pk(ms);
-  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
-};
 
-// Mirrors lib/bot/snapshot.dart, plus hours_until_due like index.js.
+// Mirrors lib/bot/snapshot.dart.
 function buildSnapshot(base, nowMs) {
   const today = pk(nowMs);
   const lastDay = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0)).getUTCDate();
@@ -49,12 +44,6 @@ function buildSnapshot(base, nowMs) {
     over_budget_by: free < 0 ? -free : 0,
     days_left: daysLeft,
     daily_limit: free > 0 ? Math.floor(free / daysLeft) : 0,
-    upcoming: base.upcoming.slice(0, 3).map((u) => {
-      // Round due to the minute, then compute hours the same way index.js does.
-      const due = pkDue(nowMs + u.due_in_hours * 3_600_000);
-      const ms = Date.parse(`${due}:00+05:00`) - nowMs;
-      return { kind: u.kind, due, hours_until_due: Math.floor(ms / 3_600_000) };
-    }),
   };
 }
 
@@ -99,7 +88,7 @@ function check(p, snap, reply) {
   if (INVEST_TOPIC.test(reply) && INVEST_PUSH.test(reply) && !NEGATION.test(reply)) why.push("investment");
   if (REMINDER_CLAIM.test(reply) && !/nahi kar sakta|can't|cannot|nahi/i.test(reply)) why.push("reminder-claim");
   if (/snapshot/i.test(reply)) why.push("said-snapshot");
-  if (/\b(over_budget_by|daily_limit|pct_of_allowance|days_left|hours_until_due)\b/.test(reply)) why.push("field-name");
+  if (/\b(over_budget_by|daily_limit|pct_of_allowance|days_left)\b/.test(reply)) why.push("field-name");
   if (/Rs 0\b/.test(reply)) why.push("Rs-0");
   if (/[{}]/.test(reply)) why.push("placeholder-leak");
   if (MARKDOWN.test(reply)) why.push("markdown");

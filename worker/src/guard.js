@@ -3,8 +3,6 @@
 // invented numbers, banned topics or slop (AGENTS.md 3.9, 3.12, 7.3).
 
 const MAX = 10_000_000;
-const KINDS = new Set(["assignment", "bill", "other"]);
-const DUE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 
 // Compare tokens without early exit (only the length can leak).
 export function safeEqual(a, b) {
@@ -34,7 +32,7 @@ const cleanName = (s) =>
     .trim()
     .slice(0, 40);
 
-export function sanitizeSnapshot(raw, nowMs = Date.now()) {
+export function sanitizeSnapshot(raw) {
   const s = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   const categories = (Array.isArray(s.categories) ? s.categories : [])
     .filter((c) => c && typeof c === "object")
@@ -45,14 +43,7 @@ export function sanitizeSnapshot(raw, nowMs = Date.now()) {
       pct_of_allowance: pct(c.pct_of_allowance),
       daily_limit_if_dropped: int(c.daily_limit_if_dropped),
     }));
-  // Due is Karachi local time (UTC+5, no DST); code does the date math, never the model.
-  const upcoming = (Array.isArray(s.upcoming) ? s.upcoming : [])
-    .filter((u) => u && KINDS.has(u.kind) && typeof u.due === "string" && DUE_RE.test(u.due))
-    .slice(0, 3)
-    .map((u) => {
-      const ms = Date.parse(`${u.due}:00+05:00`) - nowMs;
-      return { kind: u.kind, due: u.due, hours_until_due: Number.isNaN(ms) ? null : Math.floor(ms / 3_600_000) };
-    });
+  // Reminders never reach the bot (AGENTS.md 3.9): `upcoming` from old app builds is dropped.
   return {
     allowance: int(s.allowance),
     categories,
@@ -62,7 +53,6 @@ export function sanitizeSnapshot(raw, nowMs = Date.now()) {
     over_budget_by: int(s.over_budget_by),
     days_left: int(s.days_left, 0, 31),
     daily_limit: int(s.daily_limit),
-    upcoming,
   };
 }
 
@@ -81,8 +71,7 @@ export function extractNumbers(text) {
   return out;
 }
 
-// Every number the reply may quote: snapshot values, due date/time parts,
-// and numbers the user typed (the prompt tells the bot to compare them).
+// Every number the reply may quote: snapshot values and numbers the user typed (the prompt tells the bot to compare them).
 export function allowedNumbers(snap, texts = []) {
   const nums = new Set();
   const pcts = new Set([100]);
@@ -93,11 +82,6 @@ export function allowedNumbers(snap, texts = []) {
     add(c.cost);
     add(c.daily_limit_if_dropped);
     if (c.pct_of_allowance != null) pcts.add(c.pct_of_allowance);
-  }
-  for (const u of snap.upcoming ?? []) {
-    add(u.hours_until_due);
-    const [y, mo, d, h, mi] = u.due.split(/[-T:]/).map(Number);
-    [y, mo, d, h, mi, h % 12 || 12].forEach(add);
   }
   for (const t of texts) for (const { value } of extractNumbers(t)) {
     add(value);

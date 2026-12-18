@@ -42,26 +42,6 @@ void main() {
     expect(sortForList(list, now).map((e) => e.id), [4, 3, 2, 1]);
   });
 
-  test('upcomingForBot: next 3 within 7 days, kind + due only', () {
-    final list = [
-      r(1, DateTime(2026, 12, 20, 23, 59)),
-      r(2, DateTime(2026, 12, 19, 9, 5), kind: 'bill'),
-      r(3, DateTime(2026, 12, 17)), // past
-      r(4, DateTime(2026, 12, 21), done: true), // done
-      r(5, DateTime(2026, 12, 26)), // > 7 days
-      r(6, DateTime(2026, 12, 22)),
-      r(7, DateTime(2026, 12, 23)), // 4th, dropped
-    ];
-    final out = upcomingForBot(list, now);
-    expect(out, [
-      {'kind': 'bill', 'due': '2026-12-19T09:05'},
-      {'kind': 'assignment', 'due': '2026-12-20T23:59'},
-      {'kind': 'assignment', 'due': '2026-12-22T00:00'},
-    ]);
-    expect(out.toString().contains('secret'), isFalse);
-    expect(upcomingForBot([], now), isEmpty);
-  });
-
   test('toMap / fromMap round trip', () {
     final a = r(9, DateTime(2026, 12, 20, 23, 59), lead: 60, done: true, kind: 'bill');
     final b = Reminder.fromMap(a.toMap());

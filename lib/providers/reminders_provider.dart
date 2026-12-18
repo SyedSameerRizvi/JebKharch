@@ -17,7 +17,7 @@ class DemoMode extends Notifier<bool> {
 }
 
 /// All reminders. Every write also syncs its notification.
-/// The bot reads this through `upcomingForBot(list, DateTime.now())`.
+/// The bot never reads these (AGENTS.md 3.9).
 final remindersProvider =
     AsyncNotifierProvider<RemindersNotifier, List<Reminder>>(
       RemindersNotifier.new,

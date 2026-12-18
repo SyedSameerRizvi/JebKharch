@@ -89,7 +89,6 @@ void main() {
     BotSnapshot snap(int allowance) => BotSnapshot(
       allowance: allowance,
       categories: [_cat(1, 'Bykea', 1700)],
-      upcoming: const [],
       daysLeft: 10,
     );
     expect(
