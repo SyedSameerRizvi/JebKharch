@@ -28,6 +28,7 @@ If a decision changes, update it **here** in the same PR.
 
 1. **Three modules:** Advisor Bot, Reminders, Categories.
 2. **Nothing is automated.** The app never creates reminders, categories or expenses by itself. No reading SMS, email, or other apps. Everything is typed in by the user.
+   - **Exception, decided 18 Dec: add an expense from chat.** The user can type "Bykea mein 500 mazeed add kar" or "naya kharcha 2000 Turf ka" in the Bot tab. The **app parses this locally in Dart** (`lib/bot/actions.dart`, no LLM), shows a proposal with **Confirm / Cancel**, and writes to SQLite **only after the user taps Confirm**. The LLM never writes anything and must never claim it added or saved something; the Worker guard rejects such replies. Reminders stay read-only from chat (item 9).
 3. **Privacy is priority #1** (changed 18 Dec). SQLite on the phone is the main store and the app works fully without an account. An **optional** account (Supabase) stores one backup that is **encrypted on the phone**, so the team cannot read it. No analytics, no crash reporting that sends data.
 4. **Categories = monthly costs.** A category is `name + monthly cost in PKR` (e.g. Netflix Rs 1,100, Bykea Rs 4,000 estimated). No per-transaction logging in v1.
 5. **The bot reads categories from the database**, so the user never re-types their expenses in chat.
@@ -92,6 +93,14 @@ CREATE TABLE reminders (
   remind_before_min INTEGER NOT NULL DEFAULT 1440,          -- 1440 | 180 | 60 | 0
   done INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE messages (                                     -- bot chat (db v2; v3 adds local)
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  role TEXT NOT NULL CHECK (role IN ('user','assistant')),
+  content TEXT NOT NULL,
+  created_at INTEGER NOT NULL,                              -- epoch ms
+  local INTEGER NOT NULL DEFAULT 0                          -- 1 = handled on the phone, never sent to the bot
+);
 ```
 
 Cloud (Supabase, `supabase/migrations/`): one table, `backups(user_id, payload, recovery, updated_at)`. `payload` and `recovery` are ciphertext. Row-level security limits each user to their own row.
@@ -134,7 +143,7 @@ Money is always **integer rupees**. Never use `double` for money.
 
 - The proxy adds the system prompt (persona + rules: Gen Z Roman Urdu/English, short replies, concrete rupee numbers, no investment advice, no judging) and returns `{ "reply": "..." }`.
 - **Offline / error / timeout (8 s):** reply from `lib/bot/fallback.dart` (canned slang tips computed from the snapshot). The demo must never show a stack trace or spinner forever.
-- **Conversation history** (changed 18 Dec, bot teammate): chats are saved in SQLite; the user can reopen, continue or delete them. Only the last 10 messages go to the bot. Add the chat tables to the encrypted backup (`exportData` / `importData` in `lib/db/database.dart`).
+- **Conversation history** (changed 18 Dec, bot teammate): chats are saved in SQLite (`messages` table, newest 500) so the user can reopen, continue or delete them ("Clear chat"). Only the last 10 **non-local** messages go to the bot: add-expense commands, proposals and their Confirm/Cancel results are marked `local` and never sent. Chat is part of the encrypted backup (`exportData` / `importData` in `lib/db/database.dart`), so it comes back on log in; log out wipes it from the phone.
 - **Real advice, not just roasts.** Computed in Dart, never by the model (section 3, item 12). The snapshot also carries `free = allowance - total` and `daily_limit = free / days left in the month` (integer PKR, floor). The bot uses it: "survive till month-end: Rs 650/day max".
 - **No deadlines in the bot** (changed 18 Dec): remove `upcoming` from the snapshot, fallback, chat screen, Worker, prompt and tests.
 - **Slang QA:** by Friday night, run 30+ test prompts through the proxy. Reject replies that use Hindi-only words ("dhanyavaad", "aavashyak", "kripya"; Urdu/Karachi words like "shukriya", "zaroorat" are what we want), are rude about the user, give investment advice, or claim to have set a reminder. Fix the system prompt until they pass.

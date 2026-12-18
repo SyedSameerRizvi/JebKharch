@@ -8,8 +8,8 @@ import '../shell.dart' show tabProvider;
 /// Exactly what an online bot message carries. Change it together with
 /// BotSnapshot: the consent dialog and the policy both show it.
 const botReceives =
-    'your allowance, kharcha names and costs, upcoming deadline types and '
-    'times (never their titles), and your recent chat messages';
+    'your allowance, kharcha names and costs, the totals made from them, and '
+    'your recent chat messages (never your reminders)';
 
 const _policy = [
   (

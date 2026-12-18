@@ -268,6 +268,7 @@ class AccountNotifier extends AsyncNotifier<String?> {
     ref.invalidate(remindersProvider);
     ref.invalidate(nicknameProvider);
     ref.invalidate(onboardedProvider);
+    ref.invalidate(chatProvider); // restored or wiped chat history
   }
 
   /// Backs up, then wipes this phone so the next user sees nothing. Throws and

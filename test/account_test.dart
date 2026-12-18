@@ -495,6 +495,7 @@ void main() {
       'settings': <String, Object?>{},
       'categories': <Object?>[],
       'reminders': <Object?>[],
+      'messages': <Object?>[],
     });
     expect(await db.getSetting('backup_key'), isNull);
     expect(cancelled, [1]);
@@ -503,6 +504,59 @@ void main() {
     expect(await db.getAllowance(), 30000);
     expect((await db.categories()).single.name, 'Netflix');
   });
+
+  test(
+    'chat history rides in the backup: wiped on log out, back on log in',
+    () async {
+      await addData();
+      await db.insertMessages([
+        (
+          role: 'user',
+          content: 'Netflix rakhun?',
+          createdAt: DateTime(2026),
+          local: false,
+        ),
+        (
+          role: 'assistant',
+          content: 'Rakh le',
+          createdAt: DateTime(2026),
+          local: false,
+        ),
+        (
+          role: 'user',
+          content: 'Turf 2000 add kar',
+          createdAt: DateTime(2026),
+          local: true,
+        ),
+      ]);
+      await signUp();
+      await account().logOut();
+      expect(await db.messages(), isEmpty);
+
+      await account().logIn(mail, pass);
+      final back = await db.messages();
+      expect(
+        [for (final m in back) m.content],
+        ['Netflix rakhun?', 'Rakh le', 'Turf 2000 add kar'],
+      );
+      expect([for (final m in back) m.local], [false, false, true]);
+    },
+  );
+
+  test(
+    'a backup from before chat history restores with an empty chat',
+    () async {
+      await addData();
+      final old = await db.exportData()
+        ..remove('messages');
+      await db.insertMessages([
+        (role: 'user', content: 'x', createdAt: DateTime(2026), local: false),
+      ]);
+      await db.importData(old);
+      expect(await db.messages(), isEmpty);
+      expect((await db.categories()).single.name, 'Netflix');
+    },
+  );
 
   test('a failed backup stops log out unless the user accepts', () async {
     await addData();

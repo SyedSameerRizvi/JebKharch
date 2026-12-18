@@ -103,25 +103,7 @@ List<Reminder> sortForList(List<Reminder> all, DateTime now) {
   });
 }
 
-/// The only reminder data the bot may see (AGENTS.md 3.9): kind + due time of
-/// the next 3 not-done reminders due within 7 days. Never the title.
-List<Map<String, String>> upcomingForBot(List<Reminder> all, DateTime now) {
-  final limit = now.add(const Duration(days: 7));
-  final next =
-      all
-          .where((r) => !r.done && r.dueAt.isAfter(now) && !r.dueAt.isAfter(limit))
-          .toList()
-        ..sort((a, b) => a.dueAt.compareTo(b.dueAt));
-  return [
-    for (final r in next.take(3)) {'kind': r.kind, 'due': _isoMinute(r.dueAt)},
-  ];
-}
-
 String _two(int n) => n.toString().padLeft(2, '0');
-
-/// Local time as `2026-12-20T23:59`, the format in the snapshot example.
-String _isoMinute(DateTime d) =>
-    '${d.year}-${_two(d.month)}-${_two(d.day)}T${_two(d.hour)}:${_two(d.minute)}';
 
 const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = [
