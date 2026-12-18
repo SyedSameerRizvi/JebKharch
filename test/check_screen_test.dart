@@ -19,6 +19,54 @@ BotSnapshot _snap([int allowance = 20000]) => BotSnapshot(
 );
 
 void main() {
+  testWidgets('pasted invalid prices are preserved and cannot be sent', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(360, 1800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [snapshotProvider.overrideWithValue(AsyncData(_snap()))],
+        child: MaterialApp(theme: appTheme, home: const CheckScreen()),
+      ),
+    );
+    await t.pumpAndSettle();
+    for (final invalid in ['-500', '12.50', '1000001', 'abc']) {
+      await t.enterText(find.byType(TextField), invalid);
+      await t.pumpAndSettle();
+      expect(
+        t.widget<TextField>(find.byType(TextField)).controller!.text,
+        invalid,
+      );
+      expect(find.text(validateCost(invalid)!), findsOneWidget);
+      await t.ensureVisible(find.text('Jebby se poocho'));
+      final ask = t.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Jebby se poocho'),
+      );
+      expect(ask.onPressed, isNull);
+      expect(
+        t
+            .widget<ActionChip>(find.widgetWithText(ActionChip, '+Rs 500'))
+            .onPressed,
+        isNull,
+      );
+      await t.ensureVisible(find.byType(TextField));
+    }
+    await t.enterText(find.byType(TextField), '500');
+    await t.pumpAndSettle();
+    expect(find.text('Ho jayega, roz Rs 50 kam'), findsOneWidget);
+    await t.ensureVisible(find.text('Jebby se poocho'));
+    expect(
+      t
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Jebby se poocho'),
+          )
+          .onPressed,
+      isNotNull,
+    );
+  });
+
   test('tryOut takes the price out and the dropped costs back', () {
     final s = _snap(); // free 15,000
     expect(s.tryOut().dailyLimit, 1500);

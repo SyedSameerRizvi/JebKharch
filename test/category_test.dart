@@ -116,6 +116,21 @@ void main() {
     final ticket = (dec.toJson()['categories'] as List).first as Map;
     expect(ticket['one_time'], true);
     expect(ticket.containsKey('daily_limit_if_dropped'), false);
+    final lastDay = buildSnapshot(
+      allowance: 25000,
+      categories: all,
+      now: DateTime(2026, 12, 31, 23, 59),
+    );
+    expect((lastDay.total, lastDay.dailyLimit), (14000, 11000));
+    final newMonth = buildSnapshot(
+      allowance: 25000,
+      categories: all,
+      now: DateTime(2027, 1, 1),
+    );
+    expect(
+      (newMonth.total, newMonth.daysLeft, newMonth.dailyLimit),
+      (5000, 31, 645),
+    );
     expect(comparisonCost(dec, 'movie chor dun?'), null);
     expect(fallbackReply(dec, 'movie?'), contains('lag chuke'));
     for (final now in [DateTime(2027, 1, 1), DateTime(2027, 12, 18)]) {

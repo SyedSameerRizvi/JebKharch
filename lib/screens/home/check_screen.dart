@@ -51,9 +51,13 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
     if (now == null) return const Scaffold(body: Center(child: PocketLoader()));
     final text = Theme.of(context).textTheme;
     final still = MediaQuery.disableAnimationsOf(context);
-    final tooMuch = _amount > Category.maxCost;
-    final after = tooMuch ? now : now.tryOut(price: _amount, dropped: _dropped);
-    final changed = _amount > 0 || _dropped.isNotEmpty;
+    final priceError = _price.text.trim().isEmpty
+        ? null
+        : validateCost(_price.text);
+    final after = priceError != null
+        ? now
+        : now.tryOut(price: _amount, dropped: _dropped);
+    final changed = _price.text.isNotEmpty || _dropped.isNotEmpty;
     final worse = after.free < now.free;
     return Scaffold(
       appBar: AppBar(
@@ -82,15 +86,12 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
             TextField(
               controller: _price,
               keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(7),
-              ],
               style: text.headlineSmall,
               decoration: InputDecoration(
                 labelText: 'Kitne ka hai?',
                 prefixText: 'Rs ',
-                errorText: tooMuch ? 'Max ${formatRs(Category.maxCost)}' : null,
+                errorText: priceError,
+                errorMaxLines: 3,
               ),
               onChanged: (_) => setState(() {}),
             ),
@@ -101,7 +102,8 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
                 for (final more in const [500, 1000, 5000])
                   ActionChip(
                     label: Text('+${formatRs(more)}'),
-                    onPressed: _amount + more > Category.maxCost
+                    onPressed:
+                        priceError != null || _amount + more > Category.maxCost
                         ? null
                         : () {
                             HapticFeedback.selectionClick();
@@ -168,7 +170,9 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
             const SizedBox(height: 24),
             Pressable(
               child: FilledButton.icon(
-                onPressed: changed && !tooMuch ? () => _ask(now, after) : null,
+                onPressed: changed && priceError == null
+                    ? () => _ask(now, after)
+                    : null,
                 icon: const Icon(Icons.chat_bubble_outline_rounded),
                 label: const Text('Jebby se poocho'),
               ),
