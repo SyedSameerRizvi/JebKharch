@@ -168,7 +168,9 @@ class AccountNotifier extends AsyncNotifier<String?> {
 
   Future<void> _seen(DateTime time) async {
     await _db.setSetting('backup_seen', time.toIso8601String());
-    ref.invalidate(backupTimeProvider);
+    // Also refreshes backupTimeProvider, which watches this one. Invalidating
+    // it directly from here throws CircularDependencyError.
+    ref.invalidateSelf();
   }
 
   /// For steps whose failure must not undo the work already done.
@@ -182,21 +184,26 @@ class AccountNotifier extends AsyncNotifier<String?> {
 }
 
 /// Short, safe message for any failure above.
-String accountError(Object e) => switch (e) {
-  AccountExists() => 'Is email ka account pehle se hai. Log in karo.',
-  NoBackup() => 'Abhi koi backup nahi hai.',
-  WrongBackupKey() =>
-    'This backup was locked with an older password, so it can\'t be opened. '
-        'Back up again to replace it.',
-  AuthException(code: 'invalid_credentials') => 'Email ya password ghalat hai.',
-  AuthException(code: 'otp_expired') => 'Code ghalat ya expire ho gaya.',
-  AuthException(
-    code: 'over_email_send_rate_limit' || 'over_request_rate_limit',
-  ) =>
-    'Too many tries. Thori der baad try karo.',
-  AuthException(code: 'email_address_invalid' || 'validation_failed') =>
-    'Yeh email sahi nahi lag rahi.',
-  AuthException(code: 'email_address_not_authorized') =>
-    'Email sending is not set up yet.',
-  _ => 'Kaam nahi hua. Internet check karke try again.',
-};
+String accountError(Object e) {
+  // Type only: messages can hold an email.
+  debugPrint('Account error: ${e.runtimeType}');
+  return switch (e) {
+    AccountExists() => 'Is email ka account pehle se hai. Log in karo.',
+    NoBackup() => 'Abhi koi backup nahi hai.',
+    WrongBackupKey() =>
+      'This backup was locked with an older password, so it can\'t be opened. '
+          'Back up again to replace it.',
+    AuthException(code: 'invalid_credentials') =>
+      'Email ya password ghalat hai.',
+    AuthException(code: 'otp_expired') => 'Code ghalat ya expire ho gaya.',
+    AuthException(
+      code: 'over_email_send_rate_limit' || 'over_request_rate_limit',
+    ) =>
+      'Too many tries. Thori der baad try karo.',
+    AuthException(code: 'email_address_invalid' || 'validation_failed') =>
+      'Yeh email sahi nahi lag rahi.',
+    AuthException(code: 'email_address_not_authorized') =>
+      'Email sending is not set up yet.',
+    _ => 'Kaam nahi hua. Internet check karke try again.',
+  };
+}

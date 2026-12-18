@@ -124,6 +124,8 @@ void main() {
       ],
     );
     addTearDown(phone.dispose);
+    // The account screen always watches this; without it tests missed a crash.
+    phone.listen(backupTimeProvider, (_, _) {});
   }
 
   AccountNotifier account() => phone.read(accountProvider.notifier);
@@ -192,6 +194,9 @@ void main() {
     await addData();
     await signUp();
     expect(await phone.read(accountProvider.future), mail);
+    expect(await phone.read(backupTimeProvider.future), cloud.time);
+    await account().backUp();
+    expect(await phone.read(backupTimeProvider.future), cloud.time);
     final raw = latin1.decode(base64Decode(cloud.payload!));
     expect(raw, isNot(contains('Netflix')));
     final data = await db.exportData();
