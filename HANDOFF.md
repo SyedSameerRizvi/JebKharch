@@ -2,6 +2,16 @@
 
 Newest entry on top. Every big update lands here (and in the branch's last commit message).
 
+## 18 Dec, night — FOR CODEX: build "The Pocket" UI (Claude)
+
+- **Decided by the user:** the app's design is **The Pocket**. Today's limit leads on Home as a banknote in the pocket mascot.
+- **Codex builds it** on `feat/pocket-ui`, from `origin/Development-Branch`. The full brief is `docs/design/pocket/CODEX_PROMPT.md`; the approved mockups (PNG + HTML) are beside it.
+- No app code has changed yet. UI only: no change to data, money maths, privacy, the Worker or Supabase.
+- Nav icons replace the nav emoji. Update `AGENTS.md` section 12 in that PR.
+- **Bug found, not fixed (bot teammate):** "naya kharcha 2000 Turf ka" shows no confirm card, although `AGENTS.md` 3.2 and `worker/src/prompt.js` both give that wording. `parseExpenseAction` needs an add word: "naya kharcha 2000 Turf ka add kar" works. Use that on stage.
+
+---
+
 ## 18 Dec, night — FOR CODEX: review and push `feat/bot-live` (Claude)
 
 **Review `git diff origin/Development-Branch...HEAD`. If it is fine, push `feat/bot-live` and open ONE PR to `Development-Branch`. A human merges.** The entry below has the details of the live server and the APK.
