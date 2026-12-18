@@ -4,10 +4,22 @@ import 'package:material_ui/material_ui.dart';
 import 'package:jebkharch/app.dart';
 import 'package:jebkharch/models/category.dart';
 import 'package:jebkharch/models/reminder.dart';
+import 'package:jebkharch/providers/account_provider.dart';
 import 'package:jebkharch/providers/categories_provider.dart';
 import 'package:jebkharch/providers/reminders_provider.dart';
+import 'package:jebkharch/services/cloud.dart';
 
 // sqflite does not run in `flutter test`, so every DB-backed provider is faked.
+class _LoggedOut extends Fake implements Cloud {
+  @override
+  String? get email => null;
+}
+
+class _LoggedIn extends AccountNotifier {
+  @override
+  Future<String?> build() async => 'bilal899@example.com';
+}
+
 class _Cats extends CategoriesNotifier {
   _Cats(this.list);
   final List<Category> list;
@@ -27,7 +39,7 @@ class _Reminders extends RemindersNotifier {
   Future<List<Reminder>> build() async => [];
 }
 
-Widget _app({bool onboarded = true, int allowance = 0, List<Category> cats = const []}) =>
+Widget _app({bool onboarded = true, int allowance = 0, List<Category> cats = const [], Cloud? cloud, bool loggedIn = false}) =>
     ProviderScope(
       overrides: [
         onboardedProvider.overrideWith((ref) async => onboarded),
@@ -35,6 +47,9 @@ Widget _app({bool onboarded = true, int allowance = 0, List<Category> cats = con
         categoriesProvider.overrideWith(() => _Cats(cats)),
         allowanceProvider.overrideWith(() => _Allowance(allowance)),
         remindersProvider.overrideWith(_Reminders.new),
+        cloudProvider.overrideWithValue(cloud),
+        if (loggedIn) accountProvider.overrideWith(_LoggedIn.new),
+        backupCardHiddenProvider.overrideWith((ref) async => true),
       ],
       child: const JebKharchApp(),
     );
@@ -54,6 +69,20 @@ void main() {
     expect(find.text('JebKharch Bot'), findsOneWidget);
   });
 
+  testWidgets('every tab opens the account page', (t) async {
+    await t.pumpWidget(_app(cloud: _LoggedOut()));
+    await t.pumpAndSettle();
+    for (final tab in ['Home', 'Kharcha', 'Reminders', 'Bot']) {
+      await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(tab)));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Account').hitTestable());
+      await t.pumpAndSettle();
+      expect(find.text('Save your data'), findsOneWidget);
+      await t.pageBack();
+      await t.pumpAndSettle();
+    }
+  });
+
   testWidgets('home shows total, % and free money', (t) async {
     await t.pumpWidget(_app(
       allowance: 25000,
@@ -62,6 +91,36 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('20% of Rs 25,000 allowance'), findsOneWidget);
     expect(find.textContaining('Free: Rs 20,000'), findsOneWidget);
+  });
+
+  testWidgets('fresh phone: login first, setup after skipping', (t) async {
+    await t.pumpWidget(_app(onboarded: false, cloud: _LoggedOut()));
+    await t.pumpAndSettle();
+    expect(find.text('Email'), findsOneWidget);
+    expect(find.text('Monthly allowance'), findsNothing);
+    await t.tap(find.text('Continue without an account'));
+    await t.pumpAndSettle();
+    expect(find.text('Monthly allowance'), findsOneWidget);
+    await t.tap(find.text('Already have an account? Log in'));
+    await t.pumpAndSettle();
+    expect(find.text('Email'), findsOneWidget);
+  });
+
+  testWidgets('logged in without data: setup offers the email name', (t) async {
+    await t.pumpWidget(_app(onboarded: false, cloud: _LoggedOut(), loggedIn: true));
+    await t.pumpAndSettle();
+    expect(find.text('Monthly allowance'), findsOneWidget);
+    expect(find.text("Leave empty and we'll call you Bilal."), findsOneWidget);
+    expect(find.text('Already have an account? Log in'), findsNothing);
+  });
+
+  testWidgets('Home and Bot greet with the email name', (t) async {
+    await t.pumpWidget(_app(cloud: _LoggedOut(), loggedIn: true));
+    await t.pumpAndSettle();
+    expect(find.textContaining('alaikum Bilal'), findsOneWidget);
+    await t.tap(find.text('Ask the bot'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('alaikum Bilal'), findsOneWidget);
   });
 
   testWidgets('not onboarded shows allowance step and validates it', (t) async {

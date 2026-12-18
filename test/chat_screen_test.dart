@@ -27,10 +27,17 @@ class _Database extends AppDatabase {
 
   @override
   Future<List<Reminder>> reminders() async => [];
+
+  final settings = <String, String>{};
+  @override
+  Future<String?> getSetting(String key) async => settings[key];
+  @override
+  Future<void> setSetting(String key, String value) async =>
+      settings[key] = value;
 }
 
 class _SlowBot extends BotService {
-  _SlowBot() : super(url: '');
+  _SlowBot({super.url = ''});
 
   final response = Completer<String>();
   final questions = <String>[];
@@ -46,11 +53,12 @@ Future<_SlowBot> _open(
   WidgetTester tester, {
   double scale = 1,
   int allowance = 25000,
+  String url = '',
 }) async {
   tester.view.physicalSize = const Size(360, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final bot = _SlowBot();
+  final bot = _SlowBot(url: url);
   final db = _Database(allowance: allowance);
   await tester.pumpWidget(
     ProviderScope(
@@ -75,6 +83,44 @@ Future<_SlowBot> _open(
 }
 
 void main() {
+  testWidgets('nothing is sent online before the user agrees', (t) async {
+    final bot = await _open(t, url: 'https://bot.test');
+    Future<void> ask(String q) async {
+      await t.enterText(find.byType(TextField), q);
+      await t.pump();
+      await t.tap(find.byTooltip('Send'));
+      await t.pumpAndSettle();
+    }
+
+    await ask('Bykea rakhun?');
+    expect(find.text('Use AI replies?'), findsOneWidget);
+    expect(bot.questions, isEmpty);
+    await t.tap(find.text('No, stay offline'));
+    await t.pumpAndSettle();
+    expect(bot.questions, isEmpty);
+    expect(find.text('Bykea rakhun?'), findsOneWidget);
+    expect(find.text('Offline mode'), findsOneWidget);
+
+    await ask('Aur ab?'); // asked once, still offline
+    expect(find.text('Use AI replies?'), findsNothing);
+    expect(bot.questions, isEmpty);
+  });
+
+  testWidgets('agreeing sends the message', (t) async {
+    final bot = await _open(t, url: 'https://bot.test');
+    await t.enterText(find.byType(TextField), 'Bykea rakhun?');
+    await t.pump();
+    await t.tap(find.byTooltip('Send'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Use AI'));
+    await t.pump(const Duration(seconds: 1));
+    await t.pump();
+    expect(bot.questions, ['Bykea rakhun?']);
+    bot.response.complete('Rakh le');
+    await t.pumpAndSettle();
+    expect(find.text('Rakh le'), findsOneWidget);
+  });
+
   testWidgets('missing allowance opens Kharcha without sending a message', (
     tester,
   ) async {
