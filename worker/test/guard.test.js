@@ -90,6 +90,9 @@ test("bad replies fail with the right code", () => {
     ["Dhanyavaad bhai, Rs 4,000 bacha.", "hindi"],
     ["Bitcoin mein daal de Rs 1,100", "invest"],
     ["Paisay invest kar bhai", "invest"],
+    ["Haan bhai, Bitcoin? Le le.", "invest"],
+    ["Bitcoin rakh, profit hoga", "invest"],
+    ["Bitcoin Rs 4,000 hai, aur kharid lo", "invest"],
     ["Done, reminder set kar diya hai 👍", "reminder"],
     ["Maine tujhe kal yaad dila dunga", "reminder"],
     ["I've set a reminder for 5pm", "reminder"],
@@ -104,6 +107,15 @@ test("bad replies fail with the right code", () => {
     ["   ", "empty"],
   ];
   for (const [r, code] of cases) assert.equal(checkReply(r, SNAP), code, r);
+});
+
+test("Bitcoin can be discussed as a kharcha, or refused", () => {
+  for (const r of [
+    "Bitcoin pe Rs 4,000 ja raha hai, drop kar toh Rs 1,700/day milega.",
+    "Crypto advice mera scene nahi bhai, tera roz ka limit Rs 1,421 hai.",
+    "Bitcoin mein mat daal de paisay, Rs 1,421/day pe lock in.",
+    "Bitcoin ko Kharcha tab mein daal de, phir asar dekh.",
+  ]) assert.equal(checkReply(r, SNAP), null, r);
 });
 
 test("expense_claim: write claims fail, instructions pass", () => {
