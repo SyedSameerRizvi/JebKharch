@@ -39,7 +39,7 @@ If a decision changes, update it **here** in the same PR.
 8. **The bot is the hero** (council verdict, 16 Dec). Categories and Reminders exist to feed it. Spend about half the build hours on the bot's prompt, persona and chat UI; the other screens can be plain.
 9. **The bot sees kharcha only, never reminders** (changed 18 Dec; the Reminders tab and its notifications stay). Notifications are fully local: scheduled on-device with fixed text, no LLM call. If the user asks the bot to remind them, it points to the Reminders tab and never claims it set one.
 10. **Honest privacy pitch:** "Your data lives on your phone. Want a backup? Sign up, and it's locked with your password, so even we can't read it. The bot gets only your budget and your recent messages to answer you." Never claim "nothing leaves the phone" or "nobody sees your kharcha": online bot messages go to our Worker and OpenAI, which keeps them up to 30 days.
-11. **Positioning vs Batwa** (council verdict, 16 Dec). [Batwa](https://play.google.com/store/apps/details?id=com.batwa.app) is an existing Pakistani app that auto-reads bank SMS/PDFs on-device to show past spending. Line: **"Batwa tells you where your money went. Jugaar tells you how to make it last."** We look forward (allowance, fixed costs, deadlines, Rs/day), Batwa looks backward. Privacy is *not* our differentiator (Batwa is on-device too). Never build features that look like Batwa-lite.
+11. **Positioning vs other money apps** (council verdict, 16 Dec; names no competitor since 19 Dec). Some apps auto-read bank SMS/PDFs to show past spending. Line: **"Other apps tell you where your money went. Jugaar tells you how to make it last."** We look forward (allowance, fixed costs, deadlines, Rs/day), they look backward. Privacy is *not* our differentiator (others are on-device too). Never build a lite spending tracker.
 12. **Code does the math, the LLM only phrases it.** Every rupee figure (totals, free money, daily limit, % of allowance) is computed in Dart and sent in the snapshot. The system prompt forbids the model from calculating or inventing numbers; it may only quote snapshot values. A wrong number on stage ends the pitch.
 
 ## 4. Defaults assumed (not yet confirmed by the humans — confirm or change)
@@ -237,8 +237,8 @@ test/
 
 ## 14. Demo script (about 3 minutes)
 
-Pitch slide 2, before the demo: name Batwa yourselves. "Batwa tracks bank spending for earners. We coach students through the month." Treat it as proof that Pakistanis install local money apps, not as a threat.
-Prepared answer to "why type it when Batwa reads SMS?": students' money is mostly cash and JazzCash, which bank SMS misses (only if validated, section 4); setup takes 30 seconds and only changes when your subscriptions do.
+Pitch slide 2, before the demo: "Other apps track bank spending for earners. We coach students through the month."
+Prepared answer to "why type it when other apps read bank SMS?": students' money is mostly cash and JazzCash, which bank SMS misses (only if validated, section 4); setup takes 30 seconds and only changes when your subscriptions do.
 
 1. Onboarding: allowance Rs 25,000.
 2. Add Netflix, Spotify, Bykea from quick chips. Home ring fills up.
@@ -250,4 +250,4 @@ Prepared answer to "why type it when Batwa reads SMS?": students' money is mostl
 
 ## 15. Out of scope (do not build)
 
-Any SMS or email reading, including pasting SMS text (that's Batwa's ground; dropped by council 16 Dec), past-spending charts or history (also Batwa's ground), bank/JazzCash/Easypaisa integration, automatic cloud sync, social login, spending history (one-time costs count for their month only), iOS build, Google Classroom sync, investment advice.
+Any SMS or email reading, including pasting SMS text (that's what spending trackers do; dropped by council 16 Dec), past-spending charts or history (same), bank/JazzCash/Easypaisa integration, automatic cloud sync, social login, spending history (one-time costs count for their month only), iOS build, Google Classroom sync, investment advice.

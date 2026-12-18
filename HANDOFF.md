@@ -9,7 +9,8 @@ A judge asked for an app that works at a URL: **https://jugaar-app.jebkharch-bot
 - New folder `web_app/`. It builds from the phone app's `lib/`, so there is one app to maintain. **No file of the phone app, the APKs, or the bot Worker changed.** How it works: `web_app/README.md`.
 - After changing `lib/`, run `node tool/build.mjs` and `wrangler deploy` in `web_app/`, or the website stays old.
 - Passwords give the same keys in both, so one account and backup should work on phone and web.
-- Public pages no longer name Batwa (user's choice): "Other apps tell you where your money went. Jugaar tells you how to make it last." The pitch notes in `AGENTS.md` still do.
+- Public pages and the pitch notes no longer name Batwa (user's choice): "Other apps tell you where your money went. Jugaar tells you how to make it last."
+- Wide screens get an animated scene around the app (`web_app/web/page.css`, `page.js`): money falls into a denim footer, Jebby's eyes follow the pointer, a click throws coins. The footer has the builders' LinkedIn links, also on the download page. Phones show only the app, with the names while it loads. Don't set a font size on `html`: Flutter scales the app's text with it.
 - Limits: reminders ring only while the page is open; data is lost if the user clears the browser's data without a backup; Jebby answers 20 messages a minute per internet connection, so people on one Wi-Fi share that (after that the offline replies answer).
 - Checked live on desktop, phone size and the iPhone browser engine (WebKit): welcome, setup, reload keeps data, kharcha, AI replies, wrong login. The reminder alert was checked on desktop only. **Not checked:** real phones, and a real sign-up, backup and restore on the web.
 

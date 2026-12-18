@@ -37,6 +37,9 @@ li{margin-bottom:8px;max-width:62ch}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:48px}
 ul{margin:0;padding-left:1.2em}
 footer{border-top:1px solid var(--line);margin-top:56px;padding-top:20px}
+.by{display:flex;flex-wrap:wrap;align-items:center;gap:4px 24px}
+.who{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--text);font-weight:600}
+.who svg{color:var(--pocket)}
 @media(max-width:760px){main{padding-top:28px}.top,.two{grid-template-columns:1fr;gap:40px}.pocket{margin:56px 0 48px;padding:0 24px 28px}.pocket::before{margin:0 -24px 24px}}
 @media(prefers-reduced-motion:reduce){.get{transition:none}}
 </style>
@@ -86,7 +89,11 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding-top:20px}
 
   <footer class="small">
     <p>Didn't install? Try the version for <a href="jugaar-old-phones.apk" download>older 32-bit phones</a> or the one for an <a href="jugaar-emulator.apk" download>Android emulator on a PC</a>.</p>
-    <p>Made by team BanaoExpress.</p>
+    <p>Prefer no install? <a href="https://jugaar-app.jebkharch-bot.workers.dev">Open Jugaar in your browser</a>.</p>
+    <p class="by">Built by
+      <a class="who" href="https://www.linkedin.com/in/syed-sameer-rizvi" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M20.4 2H3.6C2.7 2 2 2.7 2 3.6v16.8c0 .9.7 1.6 1.6 1.6h16.8c.9 0 1.6-.7 1.6-1.6V3.6c0-.9-.7-1.6-1.6-1.6zM8 19H5V9.5h3V19zM6.500 8.200a1.750 1.750 0 1 1 0-3.500 1.750 1.750 0 0 1 0 3.500zM19 19h-3v-4.700c0-1.100 0-2.500-1.600-2.500s-1.800 1.200-1.800 2.400V19h-3V9.500h2.900v1.300c.4-.8 1.400-1.600 2.900-1.600 3.100 0 3.600 2 3.600 4.600V19z"/></svg><span>Syed Sameer Rizvi</span></a>
+      <a class="who" href="https://www.linkedin.com/in/hanzala-rashid/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M20.4 2H3.6C2.7 2 2 2.7 2 3.6v16.8c0 .9.7 1.6 1.6 1.6h16.8c.9 0 1.6-.7 1.6-1.6V3.6c0-.9-.7-1.6-1.6-1.6zM8 19H5V9.5h3V19zM6.500 8.200a1.750 1.750 0 1 1 0-3.500 1.750 1.750 0 0 1 0 3.500zM19 19h-3v-4.700c0-1.100 0-2.500-1.600-2.500s-1.800 1.200-1.800 2.400V19h-3V9.500h2.900v1.300c.4-.8 1.400-1.600 2.900-1.600 3.100 0 3.600 2 3.600 4.600V19z"/></svg><span>Hanzala Rashid</span></a>
+    </p>
   </footer>
 </main>
 </body>

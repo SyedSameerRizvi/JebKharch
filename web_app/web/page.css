@@ -1,27 +1,81 @@
 @font-face{font-family:Unbounded;src:url(assets/assets/fonts/Unbounded.ttf);font-weight:200 900;font-display:swap}
 @font-face{font-family:Onest;src:url(assets/assets/fonts/Onest.ttf);font-weight:100 900;font-display:swap}
+:root{--ground:#17181C;--text:#F4F2EC;--muted:#A9ABB3;--pocket:#9DBEF5;--shade:#6F97DB;--stitch:#FFB35C;--ink:#15203A;--note:#F8EBC8;--spring:cubic-bezier(.2,1.3,.4,1);--band:112px}
 *{box-sizing:border-box}
 html{height:100%}
-body{margin:0;min-height:100%;background:#17181C;color:#F4F2EC;font:400 1.0625rem/1.6 Onest,system-ui,sans-serif}
-header,#app{display:none}
-.framed body{display:grid;grid-template-columns:minmax(0,460px) 412px;gap:clamp(40px,8vw,120px);justify-content:center;align-items:center;min-height:100vh;padding:24px}
-.framed header,.framed #app{display:block}
-#app{height:min(860px,calc(100vh - 48px));border-radius:36px;overflow:hidden;box-shadow:0 0 0 2px #3A3D46,0 24px 60px #0008}
-h1{font:800 clamp(2.75rem,6vw,4.25rem)/1.1 Unbounded,sans-serif;margin:0}
-p{margin:0 0 16px}
-.lead{font-size:1.375rem;line-height:1.45;margin-top:8px}
-.small{color:#A9ABB3;font-size:.9375rem}
-a{color:#9DBEF5}
-:focus-visible{outline:3px solid #FFB35C;outline-offset:3px;border-radius:6px}
-#loading{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:20px;color:#A9ABB3;pointer-events:none}
-.framed #loading{position:static;grid-area:1/2}
-.framed #app{grid-area:1/2}
+body{margin:0;min-height:100%;background:var(--ground);color:var(--text);font:400 1.0625rem/1.55 Onest,system-ui,sans-serif}
+p{margin:0 0 14px}
+a{color:var(--pocket)}
+:focus-visible{outline:3px solid var(--stitch);outline-offset:3px;border-radius:8px}
+#rain,header,#app,aside,body>footer{display:none}
+
+/* Phones get only the app. Wide screens get the whole scene around it. */
+.framed body{display:grid;grid-template:minmax(0,1fr) var(--band)/minmax(0,1fr) 400px;column-gap:clamp(28px,4.500vw,96px);padding:0 clamp(24px,4vw,88px);height:100vh;min-height:600px;overflow-x:hidden}
+/* Not on html: Flutter would scale the app's own text with it. */
+header,aside{font-size:clamp(15px,1.180vw,23px)}
+.framed :is(#rain,header,#app){display:block}
+#rain{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+header{grid-area:1/1;align-self:center;position:relative}
+h1{font:800 clamp(3rem,6vw,7.500rem)/1 Unbounded,sans-serif;margin:0 0 20px;white-space:nowrap}
+h1 i{display:inline-block;font-style:normal;animation:drop .7s var(--spring) both}
+h1 i:nth-child(2){animation-delay:.06s}h1 i:nth-child(3){animation-delay:.12s}h1 i:nth-child(4){animation-delay:.18s}h1 i:nth-child(5){animation-delay:.24s}h1 i:nth-child(6){animation-delay:.3s}
+header p{max-width:46ch;animation:rise .6s .4s ease-out both}
+.lead{font-size:clamp(1.25rem,1.700vw,1.750rem);line-height:1.35;text-wrap:balance}
+.small{color:var(--muted);font-size:.9375em}
+/* The phone stands in front of the denim, so it can use the full height. */
+#app{grid-area:1/2/3/3;align-self:center;position:relative;z-index:2;width:100%;height:min(1000px,calc(100vh - 32px));min-height:568px;border-radius:36px;overflow:hidden;background:var(--ground);box-shadow:0 0 0 2px #3A3D46,0 24px 60px #000a;animation:phone .9s .1s cubic-bezier(.2,.9,.3,1) both}
+
+aside{grid-area:1/3;position:relative;min-width:0;padding-top:clamp(24px,7vh,88px)}
+h2{font:800 1.375em/1.1 Unbounded,sans-serif;margin:0 0 18px}
+ol{list-style:none;margin:0;padding:0;max-width:26em}
+li{position:relative;color:var(--ink);padding:clamp(10px,1.900vh,18px) 20px;border-radius:14px;margin-bottom:10px;line-height:1.35;animation:slip .7s var(--spring) both}
+li b,li span{display:block}
+li:nth-child(1){background:var(--note);--r:-1.500deg;animation-delay:.5s}
+li:nth-child(2){background:#BFD5FA;--r:1deg;animation-delay:.62s}
+li:nth-child(3){background:#FFC9BC;--r:-.700deg;animation-delay:.74s}
+#jebby{position:absolute;bottom:-34px;right:0;padding:0;border:0;background:none;cursor:pointer;width:min(clamp(120px,30vh,340px),72%);animation:peek .9s 1s var(--spring) both}
+#jebby svg{display:block;width:100%;transition:transform .25s var(--spring);transform-origin:50% 100%}
+#jebby:hover svg{transform:translateY(-8px) rotate(-2deg)}
+#jebby:active svg{transform:scale(1.050,.92)}
+#eyes{transform-box:fill-box;transform-origin:50% 50%;transition:transform .12s ease-out}
+
+body>footer{grid-area:2/1/3/-1;position:relative;z-index:1;margin:0 calc(-1*clamp(24px,4vw,88px));padding:30px clamp(24px,4vw,88px) 0;font-size:max(1rem,16px);background:var(--pocket);color:var(--ink);justify-content:space-between;align-items:center;animation:band .7s cubic-bezier(.2,.9,.3,1) both}
+.framed body>footer{display:flex}
+body>footer::before{content:"";position:absolute;inset:0 0 auto;height:30px;background:repeating-linear-gradient(90deg,var(--stitch) 0 14px,transparent 14px 24px) 0 50%/100% 3px no-repeat,var(--shade)}
+footer div{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px;line-height:1.2}
+footer div>span{flex-basis:100%;font-size:.875rem}
+footer a{color:inherit;font-weight:700;display:inline-flex;align-items:center;gap:8px;min-height:36px;text-decoration:none;white-space:nowrap}
+footer a span,.apk{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:transparent;transition:text-decoration-color .2s}
+footer a:hover span,.apk{text-decoration-color:currentColor}
+footer svg{transition:transform .25s var(--spring)}
+footer a:hover svg{transform:scale(1.200) rotate(-6deg)}
+footer :focus-visible{outline-color:var(--ink)}
+.framed .apk{display:none}
+
+@media(min-width:1240px){
+  .framed body{grid-template-columns:minmax(0,1fr) 400px minmax(0,1fr)}
+  .framed aside{display:block}
+  .framed .apk{display:inline-flex}
+}
+@media(max-height:700px){aside{padding-top:16px}h2{margin-bottom:10px}li span{display:none}}
+
+#loading{position:fixed;inset:0;z-index:3;display:grid;place-content:center;justify-items:center;gap:20px;color:var(--muted);pointer-events:none}
+.framed #loading{position:static;grid-area:1/2/3/3}
 #loading svg{animation:bob 1s ease-in-out infinite alternate}
-@keyframes bob{to{transform:translateY(-10px)}}
-#banner{position:fixed;z-index:10;top:12px;left:50%;transform:translateX(-50%);width:min(440px,calc(100vw - 24px));display:flex;gap:12px;align-items:start;background:#F8EBC8;color:#15203A;border-radius:18px;padding:14px 16px;box-shadow:0 12px 32px #0009;line-height:1.4}
+.by{position:absolute;bottom:24px;font-size:.875rem;text-align:center}
+.framed .by{display:none}
+#banner{position:fixed;z-index:10;top:12px;left:50%;transform:translateX(-50%);width:min(440px,calc(100vw - 24px));display:flex;gap:12px;align-items:start;background:var(--note);color:var(--ink);border-radius:18px;padding:14px 16px;box-shadow:0 12px 32px #0009;line-height:1.4}
 .framed #banner{left:24px;top:24px;transform:none}
 #banner[hidden]{display:none}
 #banner div{flex:1;min-width:0;overflow-wrap:anywhere}
 #banner b{display:block}
 #banner button{border:0;background:none;color:inherit;font-size:1rem;min-width:44px;min-height:44px;margin:-8px -10px -8px 0;cursor:pointer}
-@media(prefers-reduced-motion:reduce){#loading svg{animation:none}}
+
+@keyframes drop{from{opacity:0;transform:translateY(-120px) rotate(-14deg)}}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+@keyframes phone{from{transform:translateY(105vh)}}
+@keyframes slip{from{opacity:0;transform:translateX(90px) rotate(9deg)}to{transform:rotate(var(--r))}}
+@keyframes peek{from{transform:translateY(110%)}}
+@keyframes band{from{transform:translateY(100%)}}
+@keyframes bob{to{transform:translateY(-10px)}}
+@media(prefers-reduced-motion:reduce){*,*::before{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}}
