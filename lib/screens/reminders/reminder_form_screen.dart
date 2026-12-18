@@ -3,6 +3,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/reminder.dart';
 import '../../providers/reminders_provider.dart';
+import '../../theme.dart';
+
+IconData kindIcon(String kind) => switch (kind) {
+  'assignment' => Icons.menu_book_rounded,
+  'bill' => Icons.receipt_long_rounded,
+  _ => Icons.push_pin_rounded,
+};
 
 /// Add or edit one reminder. Saving schedules/reschedules its notification.
 class ReminderFormScreen extends ConsumerStatefulWidget {
@@ -21,7 +28,7 @@ class _ReminderFormState extends ConsumerState<ReminderFormScreen> {
   late final _title = TextEditingController(text: widget.reminder?.title);
   late String _kind = widget.reminder?.kind ?? 'assignment';
   late DateTime _due = widget.reminder?.dueAt ?? _night();
-  late int _lead = widget.reminder?.remindBeforeMin ?? 1440;
+  late int _lead = widget.reminder?.remindBeforeMin ?? _firstLead();
   bool _saving = false;
 
   DateTime _night() {
@@ -29,6 +36,12 @@ class _ReminderFormState extends ConsumerState<ReminderFormScreen> {
     final d = widget.day ?? DateTime(n.year, n.month, n.day + 1);
     return DateTime(d.year, d.month, d.day, 23, 59);
   }
+
+  /// 1 day before, or less when that moment has already passed.
+  int _firstLead() => const [1440, 180, 60].firstWhere(
+    (m) => _due.subtract(Duration(minutes: m)).isAfter(DateTime.now()),
+    orElse: () => 0,
+  );
 
   @override
   void dispose() {
@@ -135,53 +148,101 @@ class _ReminderFormState extends ConsumerState<ReminderFormScreen> {
       body: Form(
         key: _form,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
-            TextFormField(
-              controller: _title,
-              decoration: const InputDecoration(
-                labelText: 'What is due?',
-                hintText: 'OS assignment',
+            _Field(
+              'What is due?',
+              child: TextFormField(
+                controller: _title,
+                decoration: const InputDecoration(
+                  hintText: 'OS assignment',
+                  prefixIcon: Icon(Icons.edit_rounded),
+                  counterText: '',
+                ),
+                maxLength: 80,
+                textCapitalization: TextCapitalization.sentences,
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? 'Title likho pehle'
+                    : null,
               ),
-              maxLength: 80,
-              textCapitalization: TextCapitalization.sentences,
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Title likho pehle' : null,
             ),
-            const SizedBox(height: 12),
-            SegmentedButton<String>(
-              segments: [
-                for (final e in Reminder.kindLabels.entries)
-                  ButtonSegment(value: e.key, label: Text(e.value)),
-              ],
-              selected: {_kind},
-              onSelectionChanged: (s) => setState(() => _kind = s.first),
-            ),
-            const SizedBox(height: 12),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.event),
-              title: const Text('Due'),
-              subtitle: Text(formatDue(_due)),
-              trailing: const Icon(Icons.edit_calendar),
-              onTap: _pickDue,
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<int>(
-              initialValue: _lead,
-              decoration: const InputDecoration(labelText: 'Remind me'),
-              items: [
-                for (final e in Reminder.leadLabels.entries)
-                  DropdownMenuItem(value: e.key, child: Text(e.value)),
-                if (demo)
-                  const DropdownMenuItem(
-                    value: Reminder.demoLead,
-                    child: Text('In 1 minute (demo)'),
+            _Field(
+              'Type',
+              child: SegmentedButton<String>(
+                showSelectedIcon: false,
+                expandedInsets: EdgeInsets.zero,
+                style: SegmentedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 12,
                   ),
-              ],
-              onChanged: (v) => setState(() => _lead = v ?? _lead),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  side: BorderSide(color: context.colors.line),
+                ),
+                segments: [
+                  for (final e in Reminder.kindLabels.entries)
+                    ButtonSegment(
+                      value: e.key,
+                      // One line at any text size.
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(
+                          children: [
+                            Icon(kindIcon(e.key), size: 24),
+                            const SizedBox(height: 4),
+                            Text(e.value),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+                selected: {_kind},
+                onSelectionChanged: (s) => setState(() => _kind = s.first),
+              ),
             ),
-            const SizedBox(height: 24),
+            _Field(
+              'Due',
+              child: Semantics(
+                button: true,
+                child: InkWell(
+                  onTap: _pickDue,
+                  borderRadius: BorderRadius.circular(20),
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.event_rounded),
+                      suffixIcon: Icon(Icons.chevron_right_rounded),
+                    ),
+                    child: Text(
+                      formatDue(_due),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            _Field(
+              'Remind me',
+              child: DropdownButtonFormField<int>(
+                initialValue: _lead,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.notifications_none_rounded),
+                ),
+                items: [
+                  for (final e in Reminder.leadLabels.entries)
+                    DropdownMenuItem(value: e.key, child: Text(e.value)),
+                  if (demo)
+                    const DropdownMenuItem(
+                      value: Reminder.demoLead,
+                      child: Text('In 1 minute (demo)'),
+                    ),
+                ],
+                onChanged: (v) => setState(() => _lead = v ?? _lead),
+              ),
+            ),
+            const SizedBox(height: 8),
             FilledButton(
               onPressed: _saving ? null : _save,
               child: Text(_saving ? 'Saving…' : 'Save'),
@@ -200,4 +261,31 @@ class _ReminderFormState extends ConsumerState<ReminderFormScreen> {
       ),
     );
   }
+}
+
+/// A label above its field. All labels and fields share the same edges.
+class _Field extends StatelessWidget {
+  const _Field(this.label, {required this.child});
+  final String label;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 20),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ExcludeSemantics(
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: context.colors.muted,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Semantics(label: label, child: child),
+      ],
+    ),
+  );
 }

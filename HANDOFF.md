@@ -19,7 +19,8 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 - Coins fly out of or into the pocket when free money changes.
 - Reminders: 7-day strip (tap a day to add), swipe right to mark done (the round button stays).
 - Jebby: tappable questions above the text field.
-- Checked: analyze clean, 153/153 app tests, 19/19 Worker tests, renders in 3 of the 4 looks, release build installed on the emulator. Not on a real phone.
+- Reminder form: a label above each field, icons instead of emoji (Reminders only, asked by the user). A new reminder due today starts with a lead time that has not passed yet, otherwise it would never notify.
+- Checked: analyze clean, 155/155 app tests, 19/19 Worker tests, renders in 3 of the 4 looks, release build installed on the emulator. Not on a real phone.
 
 ---
 

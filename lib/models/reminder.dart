@@ -17,9 +17,9 @@ class Reminder {
   final bool done;
 
   static const kindLabels = {
-    'assignment': '📚 Assignment',
-    'bill': '💸 Bill',
-    'other': '📌 Other',
+    'assignment': 'Assignment',
+    'bill': 'Bill',
+    'other': 'Other',
   };
 
   /// Hidden demo lead time: the notification fires 1 minute after saving.

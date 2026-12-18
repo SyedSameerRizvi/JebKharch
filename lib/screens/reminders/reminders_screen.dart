@@ -238,7 +238,7 @@ class _Header extends ConsumerWidget {
             pocket,
             const SizedBox(height: 24),
             const Text(
-              'Koi deadline nahi abhi. Add one with the + button 👇',
+              'Koi deadline nahi abhi. Add one below.',
               textAlign: TextAlign.center,
             ),
           ],
@@ -360,9 +360,21 @@ class _ReminderTileState extends ConsumerState<_ReminderTile> {
                             : text.titleMedium,
                       ),
                       if (!r.done) ...[
-                        Text(
-                          Reminder.kindLabels[r.kind] ?? r.kind,
-                          style: quiet,
+                        Row(
+                          children: [
+                            Icon(
+                              kindIcon(r.kind),
+                              size: 16,
+                              color: context.colors.muted,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                Reminder.kindLabels[r.kind] ?? r.kind,
+                                style: quiet,
+                              ),
+                            ),
+                          ],
                         ),
                         Text(formatDue(r.dueAt), style: quiet),
                       ],
