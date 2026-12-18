@@ -2,6 +2,71 @@
 
 Newest entry on top. Every big update lands here (and in the branch's last commit message).
 
+## 18 Dec, night — Pocket UI: animations and the Kharcha/Reminders redesign (Claude)
+
+**Branch:** `feat/pocket-ui`, committed locally, **not pushed**. The user tests first; PR #19 stays a draft until then. The user asked Claude for this directly. UI only: no change to data, money maths, consent, privacy text, Worker, Supabase, prompt, parser or when notifications are scheduled.
+
+### Done
+- `lib/widgets/motion.dart` (new, no packages): `TabReveal` + `Rise` (content glides in when a tab opens), `Pressable` (shrinks under a finger), `AnimatedRows` (rows slide open/closed on add, delete, done), `WaitingDots`.
+- Pocket: blinks, squishes on tap, shakes once when the budget breaks, a moth flies out once, the note slides up and numbers count up.
+- Home: two-part budget bar, staggered entrance. Kharcha: paper slips, biggest first, with "Chora to Rs N/day", above a fixed pocket edge. Reminders: what is due first, date tiles, a check that draws itself.
+- Bot: hopping dots instead of the spinner, panel header, entrance for the newest message and cards.
+- **Delete moved into the edit form** for costs and reminders, same confirm dialog. Tap a row to edit.
+- Pocket app icon, dark splash, white notification icon (`ic_notification`, protected by `res/raw/keep.xml`).
+- Reduced motion shows the final state at once. Nothing loops forever except the waiting dots.
+
+### Checked
+- `flutter analyze` clean, `flutter test` 138/138, including 360 dp with 2x text, reduced motion, 30 costs and list changes in the middle of an animation (`test/motion_test.dart`).
+- Release x64 build updated on the emulator: Home, Kharcha, Bot and the app icon seen there. Reminders with data, over budget and mid-animation frames seen only as test renders with made-up data.
+
+### Left
+- Not tested: a real notification with the new icon (it is in the release APK), the splash, smoothness on a real phone.
+- Onboarding, login, account, recovery and privacy screens only have the new colours and fonts.
+- Old `pocket_avatar.dart` and `budget_summary.dart` are not used by any screen.
+- The Dribbble reference the user sent (DailyMe) could not be opened; the motion follows the user's description and the approved brief.
+
+### Test on a phone
+Switch tabs, poke the pocket, add and delete a cost, tick and untick a reminder, go over budget with `naya kharcha 20000 Trip ka add kar`, then open Home. Set the hidden 1-minute reminder and check its icon.
+
+---
+
+## 18 Dec — FOR CLAUDE: Pocket UI partly implemented; test before any further push (Codex)
+
+**User direction:** stop implementation and update this handoff only. The user will speak to Claude directly. **Do not push further UI work before testing.** This entry is a progress handoff, not a claim that the UI is finished or ready to merge.
+
+**Branch:** `feat/pocket-ui`, based on `origin/Development-Branch`, currently `6f80cda`. The first stage was already pushed and opened as **draft [PR #19](https://github.com/SyedSameerRizvi/JebKharch/pull/19)** before the user gave the stop/no-push instruction. Nothing was merged. This handoff update is left local and uncommitted.
+
+### Implemented
+- Read `docs/design/pocket/CODEX_PROMPT.md` and opened all five reference PNGs. The supplied design files and Claude's original handoff were preserved and committed first (`3a32a93`).
+- Shared Pocket palette and component themes in `lib/theme.dart`; bundled Baloo Bhaijaan 2 and Figtree variable fonts plus OFL licenses under `assets/fonts/`, declared in `pubspec.yaml`. No runtime font downloads or new packages.
+- Rounded Material navigation icons; `NavigationBar` and `IndexedStack` remain.
+- `lib/widgets/pocket.dart`: shared painter using the reference pocket paths, mood helper, face/color transitions, integer rupee counter, banknote gauge, reduced-motion handling and painter repaint boundary.
+- Home: short number-free greeting (new `homeGreeting`, original chat greeting unchanged), daily-limit note, budget bar, waiting/empty/over-budget content, next deadline or biggest-cost row, Bot shortcut, existing backup card and title long-press demo switch. Home holds its last shown snapshot while hidden so changes can animate when reopened.
+- Bot: live pocket/amount header, mint user bubbles, banknote Confirm/Cancel card, local comparison tiles using existing snapshot figures. The comparison match shares the existing fallback category matching through `matchingCost`; tiles are held only in screen state and removed on the next send or a changed budget.
+- Calendar-day display helper and date tile in `lib/widgets/date_tile.dart` (the Reminders redesign has not yet used it).
+- Existing providers, database, accounts, encryption, notification scheduling, Worker, prompt and expense parser were not changed. Consent and privacy copy remain unchanged.
+
+### Checks actually completed
+- Before UI edits: `flutter analyze --no-pub` clean; `flutter test --no-pub --concurrency=1` **125/125 passed**.
+- After edits: latest `flutter analyze --no-pub` **clean**.
+- Targeted run: new display-helper tests (4), chat regression tests (26), and theme smoke test (1) passed. Three Home assertions initially failed because the taller layout required scrolling; the screen was width-constrained and the tests now scroll before asserting/tapping.
+- Rerun of `test/shell_test.dart`: **8/8 passed**, including Home at 360 dp/2x text. Existing expectations were adjusted for the approved labels and fixed/free presentation; behavioral assertions remain.
+- **No full-suite rerun after the UI changes. No new debug/release APK built. No screenshots of the implementation or visual sign-off.** Font weight/clipping has not been checked on a device.
+- `flutter devices` initially found only desktop/web targets, no real phone. Issued `flutter emulators --launch Medium_Phone_API_37.0` successfully, but did not verify boot completion or run the changed app. Check its current state before starting another emulator.
+
+### Incomplete / inspect next
+1. Compare actual Home and Bot against the PNGs on Android before calling this working. Check note amount clearance above the lip (especially 2x text and large amounts), header readability, hidden-tab replay and interruptible animation. Waiting currently still uses the existing spinner; moving dots are not implemented. The moth and one-shot shake are not implemented. The unused old `pocket_avatar.dart` and `budget_summary.dart` files remain.
+2. Verify comparison tiles disappear after clearing chat, budget edits and new sends, and only appear for a completed keep/drop question. Add the specified integration test: Confirm updates Bot limit, then Home when opened. Test last-day, reduced-motion and all four Home states explicitly; coverage is not yet complete.
+3. Kharcha slips/list/bottom pocket edge and moving delete into the edit form: **not implemented**. Reminders redesign and forms: **not implemented**.
+4. Onboarding/live previews and login mascot: **not implemented**. Account/recovery/privacy screens only inherit the shared theme; no dedicated layout pass yet.
+5. App icon, splash, notification silhouette and keep.xml: **not implemented**. No release notification check, stage-moment run or profile performance check.
+6. Read the remaining reference HTML values and finish the brief's accessibility/motion checks. `AGENTS.md` section 12 has **not yet been updated**. No second PR has been opened.
+
+### Suggested local validation (no deployment required)
+Run `flutter analyze --no-pub`, then `flutter test --no-pub --concurrency=1` and debug/release builds. Run locally on the emulator/phone with made-up data: allowance Rs 25,000, Netflix/Spotify/Bykea; type `naya kharcha 20000 Trip ka add kar`, Confirm, then open Home. Check no-allowance, no-costs, over-budget, 2x text and reduced motion, then test the hidden one-minute reminder. Do not alter the parser to accept the shorter mockup phrase. Do not deploy the Worker or touch Supabase as part of this UI work.
+
+---
+
 ## 18 Dec, night — FOR CODEX: build "The Pocket" UI (Claude)
 
 - **Decided by the user:** the app's design is **The Pocket**. Today's limit leads on Home as a banknote in the pocket mascot.

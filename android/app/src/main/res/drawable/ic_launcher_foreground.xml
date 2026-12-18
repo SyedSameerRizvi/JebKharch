@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The happy pocket, same shapes as PocketPainter in lib/widgets/pocket.dart. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.165" android:scaleY="0.165" android:translateX="25.79" android:translateY="33.54">
+        <path android:fillColor="#54F5AF" android:pathData="M8,8L334,8L327,168C326,190 315,200 295,208L171,246L47,208C27,200 16,190 15,168Z" />
+        <path android:fillColor="#1FC184" android:pathData="M334,8L327,168C326,190 315,200 295,208L171,246L171,237L283,200C303,192 311,183 312,163L318,8Z" />
+        <path android:fillColor="#1FC184" android:pathData="M11,2L331,2A9,9 0 0 1 340,11L340,37A9,9 0 0 1 331,46L11,46A9,9 0 0 1 2,37L2,11A9,9 0 0 1 11,2Z" />
+        <path android:fillColor="#06251A" android:pathData="M122,95.5A7.5,7.5 0 0 1 137,95.5L137,110.5A7.5,7.5 0 0 1 122,110.5Z" />
+        <path android:fillColor="#06251A" android:pathData="M205,95.5A7.5,7.5 0 0 1 220,95.5L220,110.5A7.5,7.5 0 0 1 205,110.5Z" />
+        <path android:strokeColor="#06251A" android:strokeWidth="8" android:strokeLineCap="round" android:pathData="M146,134Q171,160 196,134" />
+    </group>
+</vector>

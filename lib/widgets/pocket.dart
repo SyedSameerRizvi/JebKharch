@@ -1,4 +1,5 @@
-﻿import 'dart:math' as math;
+import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -26,15 +27,18 @@ class RupeeTween extends Tween<int> {
 }
 
 class CountingRupees extends StatelessWidget {
-  const CountingRupees(this.value, {super.key, this.style});
+  const CountingRupees(this.value, {super.key, this.style, this.from});
   final int value;
+
+  /// Counts up from here the first time it is shown.
+  final int? from;
   final TextStyle? style;
   @override
   Widget build(BuildContext context) => Semantics(
     label: formatRs(value),
     excludeSemantics: true,
     child: TweenAnimationBuilder<int>(
-      tween: RupeeTween(begin: value, end: value),
+      tween: RupeeTween(begin: from ?? value, end: value),
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 600),
@@ -57,10 +61,14 @@ class Pocket extends StatefulWidget {
     this.mood = PocketMood.happy,
     this.label = 'JebKharch pocket',
     this.waiting = false,
+    this.alive = false,
   });
   final PocketMood mood;
   final String label;
   final bool waiting;
+
+  /// Blinks now and then, and squishes when tapped.
+  final bool alive;
   @override
   State<Pocket> createState() => _PocketState();
 }
@@ -74,18 +82,55 @@ class _PocketState extends State<Pocket> with TickerProviderStateMixin {
     vsync: this,
     duration: const Duration(milliseconds: 900),
   );
+  late final _blink = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 110),
+  );
+  late final _squish = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 600),
+  );
+  late final _shake = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 500),
+  );
+  Timer? _nextBlink;
   late double _from = _value(widget.mood), _to = _from;
   static double _value(PocketMood m) => switch (m) {
     PocketMood.broke => 2,
     PocketMood.worried => 1,
     _ => 0,
   };
+
+  /// A timer between blinks, so nothing animates while the face rests.
+  void _scheduleBlink() {
+    _nextBlink?.cancel();
+    if (!widget.alive || MediaQuery.disableAnimationsOf(context)) return;
+    _nextBlink = Timer(
+      Duration(milliseconds: 2600 + math.Random().nextInt(2400)),
+      () async {
+        if (!mounted) return;
+        if (TickerMode.valuesOf(context).enabled) {
+          await _blink.forward().orCancel.catchError((_) {});
+          if (!mounted) return;
+          await _blink.reverse().orCancel.catchError((_) {});
+        }
+        if (mounted) _scheduleBlink();
+      },
+    );
+  }
+
+  void _poke() {
+    if (!MediaQuery.disableAnimationsOf(context)) _squish.forward(from: 0);
+  }
+
   void _sync() {
     final reduced = MediaQuery.disableAnimationsOf(context);
     if (_to != _value(widget.mood)) {
       _from =
           _from + (_to - _from) * Curves.easeOutCubic.transform(_morph.value);
       _to = _value(widget.mood);
+      if (_to == 2 && !reduced) _shake.forward(from: 0);
       if (reduced) {
         _morph.value = 1;
       } else {
@@ -104,18 +149,22 @@ class _PocketState extends State<Pocket> with TickerProviderStateMixin {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _sync();
+    _scheduleBlink();
   }
 
   @override
   void didUpdateWidget(Pocket old) {
     super.didUpdateWidget(old);
     _sync();
+    if (old.alive != widget.alive) _scheduleBlink();
   }
 
   @override
   void dispose() {
-    _morph.dispose();
-    _look.dispose();
+    _nextBlink?.cancel();
+    for (final c in [_morph, _look, _blink, _squish, _shake]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -127,7 +176,31 @@ class _PocketState extends State<Pocket> with TickerProviderStateMixin {
       child: RepaintBoundary(
         child: AspectRatio(
           aspectRatio: 342 / 250,
-          child: CustomPaint(painter: PocketPainter(_morph, _look, _from, _to)),
+          child: GestureDetector(
+            onTap: widget.alive ? _poke : null,
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_squish, _shake]),
+              builder: (_, child) {
+                double wave(AnimationController c, int swings) => c.isAnimating
+                    ? math.sin(c.value * math.pi * swings) * (1 - c.value)
+                    : 0;
+                final s = wave(_squish, 4) * .07;
+                return Transform.translate(
+                  offset: Offset(wave(_shake, 6) * 12, 0),
+                  child: Transform.scale(
+                    scaleX: 1 + s,
+                    scaleY: 1 - s,
+                    alignment: Alignment.bottomCenter,
+                    child: child,
+                  ),
+                );
+              },
+              child: CustomPaint(
+                painter: PocketPainter(_morph, _look, _blink, _from, _to),
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
         ),
       ),
     ),
@@ -135,9 +208,9 @@ class _PocketState extends State<Pocket> with TickerProviderStateMixin {
 }
 
 class PocketPainter extends CustomPainter {
-  PocketPainter(this.morph, this.look, this.from, this.to)
-    : super(repaint: Listenable.merge([morph, look]));
-  final Animation<double> morph, look;
+  PocketPainter(this.morph, this.look, this.blink, this.from, this.to)
+    : super(repaint: Listenable.merge([morph, look, blink]));
+  final Animation<double> morph, look, blink;
   final double from, to;
   @override
   void paint(Canvas canvas, Size size) {
@@ -154,7 +227,7 @@ class PocketPainter extends CustomPainter {
         red,
       )!;
     final line = Paint()
-      ..color = PocketColors.ink
+      ..color = PocketColors.ink.withValues(alpha: .6)
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
@@ -217,7 +290,7 @@ class PocketPainter extends CustomPainter {
         ..lineTo(314, 60),
     );
     final eye = Paint()..color = PocketColors.ink;
-    final eyeHeight = 30 - mood * 7;
+    final eyeHeight = (30 - mood * 7) * (1 - .88 * blink.value);
     for (final x in [122.0, 205.0]) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
@@ -236,7 +309,9 @@ class PocketPainter extends CustomPainter {
       Path()
         ..moveTo(146, 134 + red * 14)
         ..quadraticBezierTo(171, 160 - mood * 20, 196, 134 + red * 14),
-      line..strokeWidth = 8,
+      line
+        ..color = PocketColors.ink
+        ..strokeWidth = 8,
     );
   }
 
@@ -245,8 +320,11 @@ class PocketPainter extends CustomPainter {
 }
 
 class PocketGauge extends StatelessWidget {
-  const PocketGauge({super.key, required this.snapshot});
+  const PocketGauge({super.key, required this.snapshot, this.active = true});
   final BotSnapshot snapshot;
+
+  /// On screen now. The pocket rests while its tab is hidden.
+  final bool active;
   @override
   Widget build(BuildContext context) {
     final s = snapshot;
@@ -286,46 +364,20 @@ class PocketGauge extends StatelessWidget {
                     duration: MediaQuery.disableAnimationsOf(context)
                         ? Duration.zero
                         : const Duration(milliseconds: 300),
-                    child: Transform.rotate(
-                      angle: large ? 0 : -.045,
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 45),
-                        decoration: BoxDecoration(
-                          color: PocketColors.note,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: PocketColors.noteEdge,
-                            width: 2,
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Wrap(
-                              spacing: 20,
-                              children: [
-                                Text(
-                                  'Aaj ka limit',
-                                  style: text.bodyMedium?.copyWith(
-                                    color: PocketColors.ink,
-                                  ),
-                                ),
-                                Text(
-                                  days,
-                                  style: text.bodySmall?.copyWith(
-                                    color: PocketColors.ink,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            CountingRupees(
-                              s.dailyLimit,
-                              style: text.displayLarge?.copyWith(
-                                color: PocketColors.ink,
-                              ),
-                            ),
-                          ],
-                        ),
+                    // Slides up out of the pocket the first time it is shown.
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 1, end: 0),
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 900),
+                      curve: Curves.easeOutBack,
+                      builder: (_, v, child) => Transform.translate(
+                        offset: Offset(0, top * v),
+                        child: child,
+                      ),
+                      child: Transform.rotate(
+                        angle: large ? 0 : -.045,
+                        child: _Note(days: days, amount: s.dailyLimit),
                       ),
                     ),
                   ),
@@ -357,8 +409,16 @@ class PocketGauge extends StatelessWidget {
                   top: top,
                   left: 0,
                   right: 0,
-                  child: Pocket(mood: mood),
+                  child: Pocket(mood: mood, alive: active),
                 ),
+                if (over && !MediaQuery.disableAnimationsOf(context))
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    width: width * .5,
+                    height: top,
+                    child: const IgnorePointer(child: _Moth()),
+                  ),
               ],
             ),
           );
@@ -368,3 +428,100 @@ class PocketGauge extends StatelessWidget {
   }
 }
 
+class _Note extends StatelessWidget {
+  const _Note({required this.days, required this.amount});
+  final String days;
+  final int amount;
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        color: PocketColors.note,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 45),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: PocketColors.noteEdge, width: 2),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 12,
+                children: [
+                  for (final label in ['Aaj ka limit', days])
+                    Text(
+                      label,
+                      style: text.bodyMedium?.copyWith(
+                        color: PocketColors.ink,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            CountingRupees(
+              amount,
+              from: 0,
+              style: text.displayLarge?.copyWith(
+                color: PocketColors.ink,
+                height: 1,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Nothing left in the pocket: a moth flutters out once and is gone.
+class _Moth extends StatelessWidget {
+  const _Moth();
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: const Duration(milliseconds: 1800),
+    builder: (_, t, _) => CustomPaint(painter: _MothPainter(t)),
+  );
+}
+
+class _MothPainter extends CustomPainter {
+  const _MothPainter(this.t);
+  final double t;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (t == 0 || t == 1) return;
+    final paint = Paint()
+      ..color = PocketColors.note.withValues(alpha: t > .75 ? (1 - t) * 4 : 1);
+    canvas.translate(
+      size.width * (.1 + .8 * t) + math.sin(t * 14) * 8,
+      size.height * (1 - t) + math.cos(t * 18) * 6,
+    );
+    final flap = .35 + .65 * math.sin(t * 60).abs();
+    for (final side in [-1.0, 1.0]) {
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(side * 6 * flap, -2),
+          width: 12 * flap,
+          height: 13,
+        ),
+        paint,
+      );
+    }
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: 3, height: 13),
+      Paint()..color = PocketColors.noteEdge.withValues(alpha: paint.color.a),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_MothPainter old) => t != old.t;
+}

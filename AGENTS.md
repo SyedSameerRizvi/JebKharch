@@ -207,10 +207,12 @@ test/
 
 ## 12. UI direction (Codex owns this)
 
-- Gen Z vibe but readable: dark theme default, one bold accent color, rounded cards, big numbers.
+- The approved design is **The Pocket**: brief and mockups in `docs/design/pocket/`. Dark green ground, mint accent, big numbers, the pocket mascot.
 - Bottom nav with 4 tabs: **Home**, **Kharcha** (categories), **Reminders**, **Bot**.
-- Home: greeting bubble, monthly total vs allowance (ring or bar), next 3 reminders, "Ask the bot" button.
-- Emoji over custom icons (fast, fits the tone).
+- Home: today's limit on a note in the pocket, fixed vs free bar, next deadline (or the biggest cost when over budget), "Bot se poocho" button.
+- Kharcha: paper slips above a pocket edge. Reminders: date tiles. Tap a row to edit; delete is inside the form.
+- Motion uses `lib/widgets/motion.dart` and Flutter's own tools: short, never blocks a tap, off when the phone asks for reduced motion.
+- Rounded icons in the nav, emoji for costs.
 - Rupee format: `Rs 1,100` (comma thousands, no decimals).
 
 ## 13. Build schedule (PKT)

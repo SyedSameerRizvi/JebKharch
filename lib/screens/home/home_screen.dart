@@ -10,6 +10,7 @@ import '../../models/reminder.dart';
 import '../../providers/account_provider.dart';
 import '../../providers/reminders_provider.dart';
 import '../../theme.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/pocket.dart';
 import '../../widgets/date_tile.dart';
 import '../account/account_screen.dart';
@@ -79,167 +80,242 @@ class _HomeState extends ConsumerState<HomeScreen> {
                     )
                   : const CircularProgressIndicator(),
             )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-              children: [
-                Text(
-                  homeGreeting(s, nickname: name),
-                  style: text.bodyLarge?.copyWith(color: PocketColors.muted),
-                ),
-                const SizedBox(height: 22),
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 390),
-                    child: PocketGauge(snapshot: s),
-                  ),
-                ),
-                if (s.allowance == 0) ...[
-                  Text('Allowance set nahi hai', style: text.titleLarge),
-                  FilledButton(
-                    onPressed: () => tab(1),
-                    child: const Text('Set allowance in Kharcha'),
-                  ),
-                ] else ...[
-                  const SizedBox(height: 16),
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(
-                      begin: (s.total / s.allowance).clamp(0, 1),
-                      end: (s.total / s.allowance).clamp(0, 1),
-                    ),
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 600),
-                    curve: Curves.easeOutCubic,
-                    builder: (_, v, _) => LinearProgressIndicator(
-                      value: v,
-                      minHeight: 12,
-                      borderRadius: BorderRadius.circular(8),
-                      color: s.overBy > 0
-                          ? PocketColors.coral
-                          : PocketColors.note,
-                      backgroundColor: PocketColors.mint,
-                      semanticsLabel: '${s.pctOf(s.total)}% of allowance fixed',
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    spacing: 20,
-                    runSpacing: 4,
-                    children: [
-                      Text('${formatRs(s.total)} fixed'),
-                      Text(
-                        s.overBy > 0
-                            ? '${formatRs(s.allowance)} allowance'
-                            : '${formatRs(s.free)} free',
+          : TabReveal(
+              tab: 0,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                children: [
+                  Rise(
+                    0,
+                    child: Text(
+                      homeGreeting(s, nickname: name),
+                      style: text.bodyLarge?.copyWith(
+                        color: PocketColors.muted,
                       ),
-                    ],
+                    ),
                   ),
-                  if (s.categories.isEmpty)
-                    TextButton(
+                  const SizedBox(height: 22),
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 390),
+                      child: PocketGauge(snapshot: s, active: visible),
+                    ),
+                  ),
+                  if (s.allowance == 0) ...[
+                    Text('Allowance set nahi hai', style: text.titleLarge),
+                    FilledButton(
                       onPressed: () => tab(1),
-                      child: const Text('Add your first cost in Kharcha'),
+                      child: const Text('Set allowance in Kharcha'),
                     ),
-                ],
-                const SizedBox(height: 18),
-                if (s.overBy > 0 && s.categories.isNotEmpty)
-                  Card(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              CategoryFormScreen(category: s.categories.first),
-                        ),
+                  ] else ...[
+                    const SizedBox(height: 16),
+                    Rise(1, child: _BudgetBar(s: s)),
+                    if (s.categories.isEmpty)
+                      TextButton(
+                        onPressed: () => tab(1),
+                        child: const Text('Add your first cost in Kharcha'),
                       ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Row(
-                          children: [
-                            Text(
-                              s.categories.first.emoji ?? '💸',
-                              style: const TextStyle(fontSize: 28),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    s.dailyIfDropped(s.categories.first) > 0
-                                        ? '${s.categories.first.name} chora to ${formatRs(s.dailyIfDropped(s.categories.first))}/day'
-                                        : s.categories.first.name,
-                                    style: text.titleMedium,
-                                  ),
-                                  Text(
-                                    'Sab se bara kharcha, ${formatRs(s.categories.first.monthlyCost)}',
-                                    style: text.bodySmall?.copyWith(
-                                      color: PocketColors.muted,
+                  ],
+                  const SizedBox(height: 18),
+                  Rise(
+                    2,
+                    child: Pressable(
+                      child: s.overBy > 0 && s.categories.isNotEmpty
+                          ? Card(
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(20),
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => CategoryFormScreen(
+                                      category: s.categories.first,
                                     ),
                                   ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  )
-                else
-                  Card(
-                    child: InkWell(
-                      onTap: () => tab(2),
-                      borderRadius: BorderRadius.circular(20),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: next == null
-                            ? const Text('Koi deadline nahi abhi. Chill 😌')
-                            : Row(
-                                children: [
-                                  SizedBox(
-                                    width: 64,
-                                    child: Text(
-                                      deadlineLabel(next.dueAt, now),
-                                      style: text.headlineSmall?.copyWith(
-                                        color: PocketColors.mint,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Row(
+                                    children: [
+                                      Text(
+                                        s.categories.first.emoji ?? '💸',
+                                        style: const TextStyle(fontSize: 28),
                                       ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          next.title,
-                                          style: text.titleMedium,
+                                      const SizedBox(width: 16),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              s.dailyIfDropped(
+                                                        s.categories.first,
+                                                      ) >
+                                                      0
+                                                  ? '${s.categories.first.name} chora to ${formatRs(s.dailyIfDropped(s.categories.first))}/day'
+                                                  : s.categories.first.name,
+                                              style: text.titleMedium,
+                                            ),
+                                            Text(
+                                              'Sab se bara kharcha, ${formatRs(s.categories.first.monthlyCost)}',
+                                              style: text.bodySmall?.copyWith(
+                                                color: PocketColors.muted,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                        Text(
-                                          '${formatDue(next.dueAt)}${statusOf(next, now) == ReminderStatus.overdue ? ' · Overdue' : ''}',
-                                          style: text.bodySmall,
-                                        ),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
-                                  const Icon(Icons.arrow_forward_rounded),
-                                ],
+                                ),
                               ),
+                            )
+                          : Card(
+                              child: InkWell(
+                                onTap: () => tab(2),
+                                borderRadius: BorderRadius.circular(20),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: next == null
+                                      ? const Text(
+                                          'Koi deadline nahi abhi. Chill 😌',
+                                        )
+                                      : Row(
+                                          children: [
+                                            SizedBox(
+                                              width: 64,
+                                              child: Text(
+                                                deadlineLabel(next.dueAt, now),
+                                                style: text.headlineSmall
+                                                    ?.copyWith(
+                                                      color: PocketColors.mint,
+                                                    ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    next.title,
+                                                    style: text.titleMedium,
+                                                  ),
+                                                  Text(
+                                                    '${formatDue(next.dueAt)}${statusOf(next, now) == ReminderStatus.overdue ? ' · Overdue' : ''}',
+                                                    style: text.bodySmall,
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            const Icon(
+                                              Icons.arrow_forward_rounded,
+                                            ),
+                                          ],
+                                        ),
+                                ),
+                              ),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Rise(
+                    3,
+                    child: Pressable(
+                      child: FilledButton.icon(
+                        onPressed: () => tab(botTab),
+                        icon: const Icon(Icons.chat_bubble_outline_rounded),
+                        label: Text(
+                          s.overBy > 0 ? 'Kya cut karun?' : 'Bot se poocho',
+                        ),
                       ),
                     ),
                   ),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: () => tab(botTab),
-                  icon: const Icon(Icons.chat_bubble_outline_rounded),
-                  label: Text(
-                    s.overBy > 0 ? 'Kya cut karun?' : 'Bot se poocho',
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const BackupCard(),
-              ],
+                  const SizedBox(height: 16),
+                  const Rise(4, child: BackupCard()),
+                ],
+              ),
             ),
+    );
+  }
+}
+
+/// Fixed costs against free money, resized as they change.
+class _BudgetBar extends StatelessWidget {
+  const _BudgetBar({required this.s});
+  final BotSnapshot s;
+  @override
+  Widget build(BuildContext context) {
+    final over = s.overBy > 0;
+    Widget figure(int amount, String what) => Text.rich(
+      TextSpan(
+        text: formatRs(amount),
+        style: const TextStyle(fontWeight: FontWeight.w700),
+        children: [
+          TextSpan(
+            text: ' $what',
+            style: const TextStyle(
+              fontWeight: FontWeight.w400,
+              color: PocketColors.muted,
+            ),
+          ),
+        ],
+      ),
+    );
+    Widget part(Color color) => DecoratedBox(
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(6),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          label: '${s.pctOf(s.total)}% of allowance fixed',
+          child: SizedBox(
+            height: 12,
+            child: LayoutBuilder(
+              builder: (context, c) => TweenAnimationBuilder<double>(
+                tween: Tween(
+                  begin: 0,
+                  end: (s.total / s.allowance).clamp(0.0, 1.0),
+                ),
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 700),
+                curve: Curves.easeOutCubic,
+                builder: (_, share, _) {
+                  // No gap when one side is all there is.
+                  final gap = share > .01 && share < .99 ? 4.0 : 0.0;
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        width: (c.maxWidth - gap) * share,
+                        child: part(
+                          over ? PocketColors.coral : PocketColors.note,
+                        ),
+                      ),
+                      SizedBox(width: gap),
+                      Expanded(child: part(PocketColors.mint)),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 20,
+          runSpacing: 4,
+          children: [
+            figure(s.total, 'fixed'),
+            over ? figure(s.allowance, 'allowance') : figure(s.free, 'free'),
+          ],
+        ),
+      ],
     );
   }
 }

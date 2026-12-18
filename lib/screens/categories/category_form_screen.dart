@@ -60,6 +60,39 @@ class _CategoryFormState extends ConsumerState<CategoryFormScreen> {
     }
   }
 
+  Future<void> _delete() async {
+    final c = widget.category!;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Delete kharcha?'),
+        content: Text('${c.name} · ${formatRs(c.monthlyCost)}'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _saving = true);
+    try {
+      await ref.read(categoriesProvider.notifier).delete(c);
+      if (mounted) Navigator.of(context).pop();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Delete nahi hua. Try again.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final adding = widget.category == null;
@@ -89,7 +122,10 @@ class _CategoryFormState extends ConsumerState<CategoryFormScreen> {
             ],
             TextFormField(
               controller: _name,
-              decoration: const InputDecoration(labelText: 'Name', hintText: 'Netflix'),
+              decoration: const InputDecoration(
+                labelText: 'Name',
+                hintText: 'Netflix',
+              ),
               maxLength: Category.maxName,
               textCapitalization: TextCapitalization.words,
               validator: validateCategoryName,
@@ -107,7 +143,10 @@ class _CategoryFormState extends ConsumerState<CategoryFormScreen> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _emoji,
-              decoration: const InputDecoration(labelText: 'Emoji (optional)', hintText: '🎬'),
+              decoration: const InputDecoration(
+                labelText: 'Emoji (optional)',
+                hintText: '🎬',
+              ),
               maxLength: 8,
             ),
             const SizedBox(height: 24),
@@ -115,6 +154,15 @@ class _CategoryFormState extends ConsumerState<CategoryFormScreen> {
               onPressed: _saving ? null : _save,
               child: Text(_saving ? 'Saving…' : 'Save'),
             ),
+            if (widget.category != null)
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                ),
+                onPressed: _saving ? null : _delete,
+                icon: const Icon(Icons.delete_outline_rounded),
+                label: const Text('Delete kharcha'),
+              ),
           ],
         ),
       ),

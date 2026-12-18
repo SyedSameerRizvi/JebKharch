@@ -11,6 +11,7 @@ import 'package:jebkharch/models/reminder.dart';
 import 'package:jebkharch/providers/bot_provider.dart';
 import 'package:jebkharch/providers/reminders_provider.dart';
 import 'package:jebkharch/screens/chat/budget_summary.dart';
+import 'package:jebkharch/widgets/motion.dart';
 import 'package:jebkharch/screens/chat/chat_screen.dart';
 import 'package:jebkharch/services/bot_service.dart';
 import 'package:jebkharch/theme.dart';
@@ -192,11 +193,11 @@ void main() {
     await tester.tap(find.text('Bykea rakhun ya chor dun?'));
     await tester.pump();
     expect(bot.questions, ['Bykea rakhun ya chor dun?']);
-    expect(find.text('Thinking…'), findsOneWidget);
+    expect(find.byType(WaitingDots), findsOneWidget);
     bot.response.complete('Answer');
     await tester.pumpAndSettle();
     expect(find.text('What about transport?'), findsOneWidget);
-    expect(find.text('Thinking…'), findsNothing);
+    expect(find.byType(WaitingDots), findsNothing);
   });
 
   testWidgets('daily limit is replaced by the shortfall or hidden when unset', (

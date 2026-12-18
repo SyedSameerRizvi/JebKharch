@@ -17,28 +17,54 @@ String deadlineLabel(DateTime due, DateTime now) {
   };
 }
 
+/// Days left as a small calendar tile: "2 din", "Aaj", "Kal" or "Late".
 class DateTile extends StatelessWidget {
-  const DateTile({super.key, required this.due, this.done = false});
+  const DateTile({super.key, required this.due});
   final DateTime due;
-  final bool done;
   @override
   Widget build(BuildContext context) {
-    final label = done ? 'Done' : deadlineLabel(due, DateTime.now());
+    final label = deadlineLabel(due, DateTime.now());
+    final text = Theme.of(context).textTheme;
+    final days = label.endsWith(' din');
     return Container(
-      padding: const EdgeInsets.all(12),
+      width: 66,
+      height: 66,
+      padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: label == 'Late'
-            ? PocketColors.coral
-            : label == 'Aaj' || label == 'Kal'
-            ? PocketColors.note
-            : PocketColors.mint,
+        color: switch (label) {
+          'Late' => PocketColors.coral,
+          'Aaj' || 'Kal' => PocketColors.note,
+          _ => PocketColors.mint,
+        },
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Text(
-        label,
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.headlineSmall
-            ?.copyWith(color: PocketColors.ink),
+      child: Semantics(
+        label: label,
+        excludeSemantics: true,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                days ? label.split(' ').first : label,
+                style: text.headlineSmall?.copyWith(
+                  color: PocketColors.ink,
+                  fontSize: days ? 30 : null,
+                  height: 1,
+                ),
+              ),
+              if (days)
+                Text(
+                  'din',
+                  style: text.bodySmall?.copyWith(
+                    color: PocketColors.ink,
+                    height: 1.1,
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

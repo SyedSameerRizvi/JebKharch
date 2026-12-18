@@ -166,6 +166,7 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await t.pumpAndSettle();
     await t.tap(find.text('Bot se poocho'));
     await t.pumpAndSettle();
     expect(find.textContaining('alaikum Bilal'), findsOneWidget);

@@ -46,7 +46,15 @@ class _ReminderFormState extends ConsumerState<ReminderFormScreen> {
       initialTime: TimeOfDay.fromDateTime(_due),
     );
     if (time == null) return;
-    setState(() => _due = DateTime(date.year, date.month, date.day, time.hour, time.minute));
+    setState(
+      () => _due = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        time.hour,
+        time.minute,
+      ),
+    );
   }
 
   Future<void> _save() async {
@@ -55,7 +63,9 @@ class _ReminderFormState extends ConsumerState<ReminderFormScreen> {
     // Past due dates are rejected, except leaving an existing one unchanged.
     if (!_due.isAfter(DateTime.now()) && _due != old?.dueAt) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Due date guzar chuki hai. Pick a future time.')),
+        const SnackBar(
+          content: Text('Due date guzar chuki hai. Pick a future time.'),
+        ),
       );
       return;
     }
@@ -74,6 +84,39 @@ class _ReminderFormState extends ConsumerState<ReminderFormScreen> {
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Save nahi hua. Try again.')),
+      );
+    }
+  }
+
+  Future<void> _delete() async {
+    final r = widget.reminder!;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Delete reminder?'),
+        content: Text(r.title),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _saving = true);
+    try {
+      await ref.read(remindersProvider.notifier).delete(r);
+      if (mounted) Navigator.of(context).pop();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Delete nahi hua. Try again.')),
       );
     }
   }
@@ -139,6 +182,15 @@ class _ReminderFormState extends ConsumerState<ReminderFormScreen> {
               onPressed: _saving ? null : _save,
               child: Text(_saving ? 'Saving…' : 'Save'),
             ),
+            if (widget.reminder != null)
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                ),
+                onPressed: _saving ? null : _delete,
+                icon: const Icon(Icons.delete_outline_rounded),
+                label: const Text('Delete reminder'),
+              ),
           ],
         ),
       ),

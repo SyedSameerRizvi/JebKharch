@@ -13,7 +13,9 @@ import '../../providers/reminders_provider.dart';
 import '../account/account_screen.dart';
 import '../categories/categories_screen.dart';
 import '../privacy/privacy_screen.dart';
+import '../shell.dart' show botTab, tabProvider;
 import '../../theme.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/pocket.dart';
 import '../../bot/fallback.dart';
 
@@ -120,17 +122,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 12,
+        backgroundColor: PocketColors.panel,
+        titleSpacing: 16,
         toolbarHeight: 76,
         title: Row(
           children: [
             SizedBox(
-              width: 54,
+              width: 64,
               child: Pocket(
                 mood: snapshot.value == null
                     ? PocketMood.waiting
                     : pocketMood(snapshot.value!),
                 waiting: waiting,
+                alive: ref.watch(tabProvider) == botTab,
               ),
             ),
             const SizedBox(width: 12),
@@ -172,14 +176,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
             child: Row(
               children: [
-                Expanded(
-                  child: Text(
-                    (snapshot.value?.overBy ?? 0) > 0
-                        ? 'Budget se upar'
-                        : 'Aaj ka limit',
-                    style: theme.textTheme.bodySmall,
+                Flexible(
+                  // One line at any text size: the bar has a fixed height.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      (snapshot.value?.overBy ?? 0) > 0
+                          ? 'Budget se upar'
+                          : 'Aaj ka limit',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: PocketColors.muted,
+                      ),
+                    ),
                   ),
                 ),
+                const SizedBox(width: 10),
                 if (snapshot.value case final s?)
                   Flexible(
                     child: CountingRupees(
@@ -210,15 +221,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   // Reversed list: index 0 is the newest end.
                   if (pending != null && index == 0) {
                     final chat = ref.read(chatProvider.notifier);
-                    return _ConfirmCard(
-                      summary: pending.summary,
-                      onConfirm: waiting
-                          ? null
-                          : () {
-                              HapticFeedback.lightImpact();
-                              chat.confirm();
-                            },
-                      onCancel: waiting ? null : chat.cancel,
+                    return _Arrive(
+                      child: _ConfirmCard(
+                        summary: pending.summary,
+                        onConfirm: waiting
+                            ? null
+                            : () {
+                                HapticFeedback.lightImpact();
+                                chat.confirm();
+                              },
+                        onCancel: waiting ? null : chat.cancel,
+                      ),
                     );
                   }
                   final i = count - (index - extra) - 1;
@@ -262,15 +275,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       _Bubble(
                         text: message.content,
                         mine: message.role == 'user',
+                        arrive: i == messages.length - 1,
                       ),
                       if (_comparison != null &&
                           !waiting &&
                           i == messages.length - 1 &&
                           message.role == 'assistant' &&
                           !message.local)
-                        _Comparison(
-                          keep: _comparison!.keep,
-                          drop: _comparison!.drop,
+                        _Arrive(
+                          child: _Comparison(
+                            keep: _comparison!.keep,
+                            drop: _comparison!.drop,
+                          ),
                         ),
                     ],
                   );
@@ -380,10 +396,18 @@ class _DayDivider extends StatelessWidget {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.text, this.mine = false, this.busy = false});
+  const _Bubble({
+    required this.text,
+    this.mine = false,
+    this.busy = false,
+    this.arrive = true,
+  });
   final String text;
   final bool mine;
   final bool busy;
+
+  /// The newest message fades and rises in. Old ones just scroll by.
+  final bool arrive;
 
   @override
   Widget build(BuildContext context) {
@@ -395,18 +419,8 @@ class _Bubble extends StatelessWidget {
       label: mine ? 'You' : 'JebKharch',
       child: Align(
         alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: 1),
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 200),
-          builder: (_, value, child) => Opacity(
-            opacity: value,
-            child: Transform.translate(
-              offset: Offset(0, 8 * (1 - value)),
-              child: child,
-            ),
-          ),
+        child: _Arrive(
+          on: arrive,
           child: Container(
             constraints: BoxConstraints(
               maxWidth: MediaQuery.sizeOf(context).width * (mine ? .80 : .87),
@@ -429,18 +443,16 @@ class _Bubble extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (busy)
-                  const SizedBox.square(
-                    dimension: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                  Semantics(label: text, child: const WaitingDots())
+                else
+                  Text(
+                    text,
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      color: mine ? colors.onPrimary : colors.onSurface,
+                      fontSize: 17,
+                      height: 1.4,
+                    ),
                   ),
-                Text(
-                  text,
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: mine ? colors.onPrimary : colors.onSurface,
-                    fontSize: 17,
-                    height: 1.4,
-                  ),
-                ),
               ],
             ),
           ),
@@ -448,6 +460,29 @@ class _Bubble extends StatelessWidget {
       ),
     );
   }
+}
+
+/// New things in the chat fade in and rise a little.
+class _Arrive extends StatelessWidget {
+  const _Arrive({required this.child, this.on = true});
+  final Widget child;
+  final bool on;
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: on ? 0 : 1, end: 1),
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 280),
+    curve: Curves.easeOutCubic,
+    builder: (_, value, child) => Opacity(
+      opacity: value,
+      child: Transform.translate(
+        offset: Offset(0, 14 * (1 - value)),
+        child: child,
+      ),
+    ),
+    child: child,
+  );
 }
 
 /// Proposal from an add-expense request: nothing is saved until Confirm.

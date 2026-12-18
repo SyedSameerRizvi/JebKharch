@@ -1,13 +1,20 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/reminder.dart';
+import '../../providers/bot_provider.dart';
 import '../../providers/reminders_provider.dart';
+import '../../theme.dart';
+import '../../widgets/date_tile.dart';
+import '../../widgets/motion.dart';
+import '../../widgets/pocket.dart';
 import '../account/account_screen.dart';
+import '../shell.dart' show tabProvider;
 import 'reminder_form_screen.dart';
 
 /// Reminders tab (AGENTS.md 7.2): upcoming first, overdue highlighted, done at
-/// the bottom. Plain Material; Codex owns the styling.
+/// the bottom.
 class RemindersScreen extends ConsumerWidget {
   const RemindersScreen({super.key});
 
@@ -19,38 +26,56 @@ class RemindersScreen extends ConsumerWidget {
         title: const Text('Reminders'),
         actions: const [AccountButton()],
       ),
-      body: reminders.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => const Center(
-          child: Text('Reminders load nahi hue. App restart karo.'),
-        ),
-        data: (list) {
-          if (list.isEmpty) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Koi deadline nahi abhi. Add one with the + button 👇',
-                  textAlign: TextAlign.center,
+      body: TabReveal(
+        tab: 2,
+        child: reminders.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => const Center(
+            child: Text('Reminders load nahi hue. App restart karo.'),
+          ),
+          data: (list) {
+            final now = DateTime.now();
+            final sorted = sortForList(list, now);
+            return Column(
+              children: [
+                Expanded(
+                  child: AnimatedRows<Reminder>(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                    items: sorted,
+                    keyOf: (r) => (r.id, r.done),
+                    header: Rise(
+                      0,
+                      child: _Header(
+                        next: sorted.where((r) => !r.done).firstOrNull,
+                        now: now,
+                      ),
+                    ),
+                    row: (r, i) => Rise(
+                      i + 1,
+                      child: _ReminderTile(
+                        reminder: r,
+                        status: statusOf(r, now),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 16),
+                  child: Pressable(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(54),
+                      ),
+                      onPressed: () => _openForm(context),
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('Add reminder'),
+                    ),
+                  ),
+                ),
+              ],
             );
-          }
-          final now = DateTime.now();
-          final sorted = sortForList(list, now);
-          return ListView.builder(
-            padding: const EdgeInsets.only(bottom: 88),
-            itemCount: sorted.length,
-            itemBuilder: (context, i) =>
-                _ReminderTile(reminder: sorted[i], status: statusOf(sorted[i], now)),
-          );
-        },
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: null, // both tabs stay mounted; default tags clash
-        onPressed: () => _openForm(context),
-        icon: const Icon(Icons.add),
-        label: const Text('Add reminder'),
+          },
+        ),
       ),
     );
   }
@@ -59,63 +84,244 @@ class RemindersScreen extends ConsumerWidget {
 void _openForm(BuildContext context, [Reminder? r]) => Navigator.of(context)
     .push(MaterialPageRoute(builder: (_) => ReminderFormScreen(reminder: r)));
 
-class _ReminderTile extends ConsumerWidget {
-  const _ReminderTile({required this.reminder, required this.status});
-  final Reminder reminder;
-  final ReminderStatus status;
+/// What is due first, with the pocket keeping an eye on it.
+class _Header extends ConsumerWidget {
+  const _Header({required this.next, required this.now});
+  final Reminder? next;
+  final DateTime now;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final r = reminder;
-    final scheme = Theme.of(context).colorScheme;
-    final (label, color) = switch (status) {
-      ReminderStatus.overdue => ('Overdue', scheme.error),
-      ReminderStatus.dueSoon => ('Due soon', scheme.tertiary),
-      ReminderStatus.done => ('Done', null),
-      ReminderStatus.upcoming => (null, null),
-    };
-    final notes = ref.read(remindersProvider.notifier);
-    return ListTile(
-      leading: Checkbox(
-        value: r.done,
-        semanticLabel: r.done ? 'Mark ${r.title} not done' : 'Mark ${r.title} done',
-        onChanged: (v) => notes.setDone(r, v ?? false),
+    final text = Theme.of(context).textTheme;
+    final budget = ref.watch(snapshotProvider).value;
+    final pocket = SizedBox(
+      width: 116,
+      child: Pocket(
+        mood: budget == null ? PocketMood.happy : pocketMood(budget),
+        alive: ref.watch(tabProvider) == 2,
       ),
-      title: Text(
-        r.title,
-        style: r.done ? const TextStyle(decoration: TextDecoration.lineThrough) : null,
-      ),
-      subtitle: Text.rich(
-        TextSpan(
+    );
+    if (next == null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 56),
+        child: Column(
           children: [
-            TextSpan(text: '${Reminder.kindLabels[r.kind] ?? r.kind} · ${formatDue(r.dueAt)}'),
-            if (label != null)
-              TextSpan(
-                text: ' · $label',
-                style: TextStyle(color: color, fontWeight: FontWeight.bold),
-              ),
+            pocket,
+            const SizedBox(height: 24),
+            const Text(
+              'Koi deadline nahi abhi. Add one with the + button 👇',
+              textAlign: TextAlign.center,
+            ),
           ],
         ),
-      ),
-      onTap: () => _openForm(context, r),
-      trailing: IconButton(
-        icon: const Icon(Icons.delete_outline),
-        tooltip: 'Delete ${r.title}',
-        onPressed: () async {
-          final ok = await showDialog<bool>(
-            context: context,
-            builder: (c) => AlertDialog(
-              title: const Text('Delete reminder?'),
-              content: Text(r.title),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-                TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete')),
+      );
+    }
+    final when = deadlineLabel(next!.dueAt, now);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 22),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Sab se pehle',
+                  style: text.bodyLarge?.copyWith(color: PocketColors.muted),
+                ),
+                Text(
+                  next!.title,
+                  style: text.headlineMedium,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  when.endsWith('din') ? '$when mein' : when,
+                  style: text.headlineMedium?.copyWith(
+                    color: when == 'Late'
+                        ? PocketColors.coral
+                        : PocketColors.mint,
+                  ),
+                ),
               ],
             ),
-          );
-          if (ok == true) await notes.delete(r);
-        },
+          ),
+          const SizedBox(width: 12),
+          pocket,
+        ],
       ),
     );
   }
+}
+
+class _ReminderTile extends ConsumerStatefulWidget {
+  const _ReminderTile({required this.reminder, required this.status});
+  final Reminder reminder;
+  final ReminderStatus status;
+  @override
+  ConsumerState<_ReminderTile> createState() => _ReminderTileState();
+}
+
+class _ReminderTileState extends ConsumerState<_ReminderTile> {
+  /// Shown at once, while the row is already on its way to its new place.
+  late bool _done = widget.reminder.done;
+
+  Future<void> _toggle() async {
+    setState(() => _done = !_done);
+    if (_done) HapticFeedback.lightImpact();
+    try {
+      await ref
+          .read(remindersProvider.notifier)
+          .setDone(widget.reminder, _done);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _done = widget.reminder.done);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Save nahi hua. Try again.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.reminder;
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final quiet = text.bodySmall?.copyWith(color: PocketColors.muted);
+    final (label, color) = switch (widget.status) {
+      ReminderStatus.overdue => ('Overdue', scheme.error),
+      ReminderStatus.dueSoon => ('Due soon', scheme.tertiary),
+      ReminderStatus.done => ('Done', PocketColors.muted),
+      ReminderStatus.upcoming => (null, null),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Pressable(
+        child: Material(
+          color: r.done ? Colors.transparent : PocketColors.panel,
+          borderRadius: BorderRadius.circular(20),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => _openForm(context, r),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: r.done ? 2 : 12,
+              ),
+              child: Row(
+                children: [
+                  if (!r.done) ...[
+                    DateTile(due: r.dueAt),
+                    const SizedBox(width: 14),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          r.title,
+                          style: r.done
+                              ? text.bodyLarge?.copyWith(
+                                  color: PocketColors.muted,
+                                  decoration: TextDecoration.lineThrough,
+                                )
+                              : text.titleMedium,
+                        ),
+                        if (!r.done) ...[
+                          Text(
+                            Reminder.kindLabels[r.kind] ?? r.kind,
+                            style: quiet,
+                          ),
+                          Text(formatDue(r.dueAt), style: quiet),
+                        ],
+                        if (label != null)
+                          Text(
+                            label,
+                            style: text.bodySmall?.copyWith(
+                              color: color,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _DoneButton(title: r.title, done: _done, onTap: _toggle),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A round button whose check draws itself.
+class _DoneButton extends StatelessWidget {
+  const _DoneButton({
+    required this.title,
+    required this.done,
+    required this.onTap,
+  });
+  final String title;
+  final bool done;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    checked: done,
+    child: IconButton(
+      tooltip: done ? 'Mark $title not done' : 'Mark $title done',
+      onPressed: onTap,
+      icon: TweenAnimationBuilder<double>(
+        tween: Tween(end: done ? 1 : 0),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+        builder: (_, t, _) =>
+            CustomPaint(size: const Size.square(36), painter: _CheckPainter(t)),
+      ),
+    ),
+  );
+}
+
+class _CheckPainter extends CustomPainter {
+  const _CheckPainter(this.t);
+  final double t;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centre = size.center(Offset.zero);
+    canvas.drawCircle(
+      centre,
+      size.width / 2 - 1,
+      Paint()
+        ..color = PocketColors.muted
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+    if (t == 0) return;
+    canvas.drawCircle(
+      centre,
+      size.width / 2 * t,
+      Paint()..color = PocketColors.deepMint,
+    );
+    final check = Path()
+      ..moveTo(size.width * .29, size.height * .52)
+      ..lineTo(size.width * .44, size.height * .66)
+      ..lineTo(size.width * .72, size.height * .36);
+    final line = check.computeMetrics().first;
+    canvas.drawPath(
+      line.extractPath(0, line.length * t),
+      Paint()
+        ..color = PocketColors.ink
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CheckPainter old) => t != old.t;
 }
