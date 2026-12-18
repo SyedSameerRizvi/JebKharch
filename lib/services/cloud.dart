@@ -1,9 +1,15 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-const _url = String.fromEnvironment('SUPABASE_URL');
+// Public by design: row-level security protects the data. Never put a
+// secret or service_role key here.
+const _url = String.fromEnvironment(
+  'SUPABASE_URL',
+  defaultValue: 'https://rszndlsrlsknhgpzdqez.supabase.co',
+);
 const _key = String.fromEnvironment(
   'SUPABASE_KEY',
-); // publishable, never secret
+  defaultValue: 'sb_publishable_EQkTjNX5mvC9arwfhYRVMw_pb6AT5Uh',
+);
 
 /// Sign-up with an email that already has a verified account.
 class AccountExists implements Exception {}

@@ -6,7 +6,7 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 
 ## 19 Dec — `feat/accounts`: optional login and encrypted backup (Claude)
 
-**Branch:** `feat/accounts`, on top of `docs/plan-v2`. **Not run against a real Supabase project yet** (none exists), so don't merge before the steps under "Left" pass.
+**Branch:** `feat/accounts`, on top of `docs/plan-v2`. The Supabase project is live, but **real emails and a phone are untested**, so don't merge before the steps under "Left" pass.
 
 ### Done
 - Sign up, email code verification, log in, forgot password, back up, restore, log out, delete account. Entry points: account icon and "Wanna save all this?" card on Home, "Log in" link in onboarding. All hidden when the build has no Supabase config.
@@ -22,11 +22,10 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 - The backup key is stored in the app's private SQLite file, next to the unencrypted data it protects.
 
 ### Left
-1. Create the Supabase project and run the migration.
+1. ~~Create the Supabase project and run the migration.~~ Done: `JebKharch`, Mumbai, free plan. Checked live with two test users (rolled back): no reading, changing or creating another user's backup, no access when logged out, deletion removes only your own account.
 2. Authentication > Emails: custom SMTP. Without it, Supabase emails **only its own team members**.
 3. Email templates "Confirm signup" and "Reset password": show `{{ .Token }}` instead of the link. Keep "Confirm email" on.
-4. Build with `--dart-define=SUPABASE_URL=...` and `--dart-define=SUPABASE_KEY=...` (publishable key, never the secret key).
-5. Check that one user cannot read another's row, then test on a phone.
+4. Test on a phone. The public URL and key are defaults in `cloud.dart`, so a plain `flutter run` works.
 
 ### For the bot teammate
 When you add chat tables, add them to `exportData()` and `importData()` in `lib/db/database.dart`. Treat the key as optional on import, so older backups still restore.
