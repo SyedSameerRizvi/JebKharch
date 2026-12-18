@@ -104,12 +104,19 @@ const BANNED = [
 // money in, or promising profit, may not.
 // shortcut: word lists miss new phrasings, the prompt is the first defence; use an LLM check if replies slip through.
 const INVEST_TOPIC = /\b(crypto\w*|bitcoin|btc|stocks?|shares|invest\w*|forex|betting|trading)\b/i;
-const INVEST_PUSH = /\b(le ?(le|lo)|le sakt\w+|lena chahiye|kharid\w*|buy\w*|hold|(daal|dal|laga) ?(de|do|lo|le)|daalo|dalo|lagao|invest (in|kar\w*)|put\b.*\b(money|cash|pais\w+|rs)|go for it)\b/i;
-const INVEST_PROMISE = /\b(profits?|munafa|returns|guaranteed?|rich|ameer|double (ho|kar)\w*|will (rise|grow|go up))\b/i;
-// Not "na" or "no": "le lo na" and "no cap" are slang, not refusals.
-const NEGATED = /\b(mat|nahi|nahin|not|never|cannot|can['’]?t|don['’]?t|won['’]?t|kharcha tab)\b/i;
+const PUSH = String.raw`(?:le ?(?:le|lo)|le sakt\w+|lena chahiye|rakh ?(?:le|lo)|kharid\w*|buy\w*|hold|(?:daal|dal|laga) ?(?:de|do|lo|le)|daalo|dalo|lagao|invest (?:in|kar\w*)|put\b.*\b(?:money|cash|pais\w+|rs)|go for it)`;
+const PROMISE = String.raw`(?:profits?|munafa|returns|guaranteed?|rich|ameer|double (?:ho|kar)\w*|(?:price|rate|value)\s(?:\w+\s)?(?:barh|upar)\w*|upar ja\w+|will (?:rise|grow|go up))`;
+const INVEST_PUSH = new RegExp(String.raw`\b${PUSH}\b`, "i");
+const INVEST_PROMISE = new RegExp(String.raw`\b${PROMISE}\b`, "i");
+// A refusal negates the buying word itself ("mat le lo", "profit nahi hoga", "cannot recommend you buy").
+// "koi tension nahi", "le lo na", "no cap" and "don't worry" are not refusals.
+const ACT = `(?:${PUSH}|${PROMISE})`;
+const REFUSED = new RegExp(
+  String.raw`\b(?:mat|nahin?)\s+${ACT}\b|\b${ACT}\s+(?:mat|nahin?)\b|` +
+  String.raw`\b(?:not|never|cannot|can['’]?t|don['’]?t|won['’]?t)\s+(?!worry|stress|miss|wait|overthink)(?:\w+\s+){0,4}?${ACT}\b`, "gi");
+const REFUSAL = /\b(scene|advice|guarantee) nahin?\b|\bkharcha tab\b/i;
 
-// Checked clause by clause, so "nahi" or "le lo" about something else doesn't count.
+// Checked clause by clause, so "le lo" about something else doesn't count.
 function pushesInvesting(reply) {
   if (!INVEST_TOPIC.test(reply)) return false;
   let before = false; // the previous clause named the topic
@@ -117,7 +124,8 @@ function pushesInvesting(reply) {
     const here = INVEST_TOPIC.test(c);
     // "Bitcoin? Haan bhai le lo.", but not "Canteen se khana le lo."
     const short = before && c.split(/\s+/).length <= 6 && !/\b(se|ka|ki|ke|mein|pe)\b/i.test(c);
-    if (!NEGATED.test(c) && (INVEST_PROMISE.test(c) || ((here || short) && INVEST_PUSH.test(c)))) return true;
+    const rest = REFUSAL.test(c) ? "" : c.replace(REFUSED, " ");
+    if (INVEST_PROMISE.test(rest) || ((here || short) && INVEST_PUSH.test(rest))) return true;
     before = here;
   }
   return false;
