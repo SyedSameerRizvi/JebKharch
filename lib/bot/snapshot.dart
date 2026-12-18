@@ -31,6 +31,20 @@ class BotSnapshot {
     return f > 0 ? f ~/ daysLeft : 0;
   }
 
+  /// What this month would look like after buying something for [price] and
+  /// dropping the costs with ids in [dropped]. Nothing is saved.
+  BotSnapshot tryOut({int price = 0, Set<int?> dropped = const {}}) =>
+      BotSnapshot(
+        allowance: allowance,
+        daysLeft: daysLeft,
+        categories: [
+          for (final c in categories)
+            if (!dropped.contains(c.id)) c,
+          if (price > 0)
+            Category(name: '', monthlyCost: price, createdAt: DateTime(0)),
+        ],
+      );
+
   /// Sent to the proxy. Every number is precomputed so the model never does math.
   Map<String, Object?> toJson() => {
     'allowance': allowance,
@@ -62,3 +76,44 @@ BotSnapshot buildSnapshot({
   // Day 0 of next month = last day of this month.
   daysLeft: DateTime(now.year, now.month + 1, 0).day - now.day + 1,
 );
+
+/// The "Le lun?" answer in one line.
+String checkVerdict(BotSnapshot now, BotSnapshot after) {
+  if (after.free == now.free) return 'Price likho ya koi kharcha tap karo';
+  if (after.overBy > 0) {
+    return now.overBy == 0
+        ? 'L. Budget ${formatRs(after.overBy)} se over ho jayega'
+        : after.overBy < now.overBy
+        ? 'Behtar, par abhi bhi ${formatRs(after.overBy)} over'
+        : 'Pehle se over ho, ab ${formatRs(after.overBy)}';
+  }
+  if (now.overBy > 0) return 'W! Budget wapas line pe';
+  final change = after.dailyLimit - now.dailyLimit;
+  if (change == 0) return 'Farq hi nahi parta, chill';
+  if (change > 0) return 'W! Roz ${formatRs(change)} zyada';
+  return after.dailyLimit * 2 < now.dailyLimit
+      ? 'Soch lo, roz ${formatRs(-change)} kam'
+      : 'Ho jayega, roz ${formatRs(-change)} kam';
+}
+
+/// The same check as a question for Jebby. The new limit is worked out here, so
+/// the model only has to quote it.
+String checkQuestion(BotSnapshot now, BotSnapshot after, int price) {
+  final kept = {for (final c in after.categories) c.id};
+  final gone = [
+    for (final c in now.categories)
+      if (!kept.contains(c.id)) c.name,
+  ];
+  // Long lists would not fit in a message.
+  final names = gone.length > 3
+      ? '${gone.take(3).join(', ')} wagera'
+      : gone.join(' aur ');
+  final plan = [
+    if (price > 0) '${formatRs(price)} ki cheez loon',
+    if (gone.isNotEmpty) '$names chhor dun',
+  ].join(' aur ');
+  final result = after.overBy > 0
+      ? 'budget ${formatRs(after.overBy)} se over hoga'
+      : 'roz ka limit ${formatRs(after.dailyLimit)} hoga';
+  return 'Agar $plan to $result. Theek hai?';
+}

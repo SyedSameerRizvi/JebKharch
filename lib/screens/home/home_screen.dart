@@ -17,6 +17,7 @@ import '../../widgets/date_tile.dart';
 import '../account/account_screen.dart';
 import '../categories/category_form_screen.dart';
 import '../shell.dart';
+import 'check_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -95,7 +96,7 @@ class _HomeState extends ConsumerState<HomeScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 14),
                   Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 390),
@@ -109,7 +110,7 @@ class _HomeState extends ConsumerState<HomeScreen> {
                       child: const Text('Set allowance in Kharcha'),
                     ),
                   ] else ...[
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
                     Rise(1, child: _BudgetBar(s: s)),
                     if (s.categories.isEmpty)
                       TextButton(
@@ -117,7 +118,7 @@ class _HomeState extends ConsumerState<HomeScreen> {
                         child: const Text('Add your first cost in Kharcha'),
                       ),
                   ],
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 14),
                   Rise(
                     2,
                     child: Pressable(
@@ -219,7 +220,7 @@ class _HomeState extends ConsumerState<HomeScreen> {
                             ),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   Rise(
                     3,
                     child: Pressable(
@@ -239,8 +240,28 @@ class _HomeState extends ConsumerState<HomeScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  const Rise(4, child: BackupCard()),
+                  if (s.allowance > 0) ...[
+                    const SizedBox(height: 4),
+                    Rise(
+                      4,
+                      child: Pressable(
+                        child: TextButton.icon(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size.fromHeight(48),
+                          ),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const CheckScreen(),
+                            ),
+                          ),
+                          icon: const Icon(Icons.shopping_bag_outlined),
+                          label: const Text('Kuch lena hai? Pehle check karo'),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  const Rise(5, child: BackupCard()),
                 ],
               ),
             ),

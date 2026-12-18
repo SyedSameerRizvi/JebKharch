@@ -47,9 +47,14 @@ class RemindersScreen extends ConsumerWidget {
                     keyOf: (r) => (r.id, r.done),
                     header: Rise(
                       0,
-                      child: _Header(
-                        next: sorted.where((r) => !r.done).firstOrNull,
-                        now: now,
+                      child: Column(
+                        children: [
+                          _Week(reminders: list, now: now),
+                          _Header(
+                            next: sorted.where((r) => !r.done).firstOrNull,
+                            now: now,
+                          ),
+                        ],
                       ),
                     ),
                     row: (r, i) => Rise(
@@ -86,6 +91,127 @@ class RemindersScreen extends ConsumerWidget {
 
 void _openForm(BuildContext context, [Reminder? r]) => Navigator.of(context)
     .push(MaterialPageRoute(builder: (_) => ReminderFormScreen(reminder: r)));
+
+/// The next 7 days. A busy day is filled in; tapping a day adds a reminder.
+class _Week extends StatelessWidget {
+  const _Week({required this.reminders, required this.now});
+  final List<Reminder> reminders;
+  final DateTime now;
+  static const _names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 22),
+      child: Row(
+        children: [
+          for (var i = 0; i < 7; i++)
+            if (DateTime(now.year, now.month, now.day + i) case final day)
+              Expanded(
+                child: _day(
+                  context,
+                  day,
+                  reminders
+                      .where(
+                        (r) => !r.done && DateUtils.isSameDay(r.dueAt, day),
+                      )
+                      .length,
+                  i,
+                  colors,
+                  text,
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  Widget _day(
+    BuildContext context,
+    DateTime day,
+    int due,
+    int i,
+    Palette colors,
+    TextTheme text,
+  ) {
+    final busy = due > 0;
+    final fill = busy
+        ? (i < 2 ? colors.stitch : colors.pocket)
+        : colors.panel.withValues(alpha: 0);
+    final on = busy ? (i < 2 ? colors.ink : colors.onPocket) : colors.text;
+    return Semantics(
+      button: true,
+      label:
+          '${_names[day.weekday - 1]} ${day.day}, '
+          '${busy ? '$due due' : 'nothing due'}. Add reminder',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => ReminderFormScreen(day: day)),
+        ),
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+          child: FlipIn(
+            i,
+            child: Column(
+              children: [
+                FittedBox(
+                  child: Text(
+                    i == 0 ? 'Aaj' : _names[day.weekday - 1],
+                    style: text.bodySmall?.copyWith(color: colors.muted),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                AnimatedContainer(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 400),
+                  curve: Curves.easeOut,
+                  height: 42,
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: fill,
+                    borderRadius: BorderRadius.circular(busy ? 14 : 21),
+                    border: Border.all(color: busy ? fill : colors.line),
+                  ),
+                  child: FittedBox(
+                    child: Text(
+                      '${day.day}',
+                      style: text.titleMedium?.copyWith(color: on),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                // One dot for each deadline, at most three.
+                SizedBox(
+                  height: 5,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var d = 0; d < math.min(due, 3); d++)
+                        Container(
+                          width: 5,
+                          height: 5,
+                          margin: const EdgeInsets.symmetric(horizontal: 1),
+                          decoration: BoxDecoration(
+                            color: colors.text,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// What is due first, with the pocket keeping an eye on it.
 class _Header extends ConsumerWidget {
@@ -202,65 +328,90 @@ class _ReminderTileState extends ConsumerState<_ReminderTile> {
       ReminderStatus.done => ('Done', context.colors.muted),
       ReminderStatus.upcoming => (null, null),
     };
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Pressable(
-        child: Material(
-          color: r.done ? Colors.transparent : context.colors.panel,
-          borderRadius: BorderRadius.circular(20),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => _openForm(context, r),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: r.done ? 2 : 12,
-              ),
-              child: Row(
-                children: [
-                  if (!r.done) ...[
-                    FlipIn(widget.index, child: DateTile(due: r.dueAt)),
-                    const SizedBox(width: 14),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          r.title,
-                          style: r.done
-                              ? text.bodyLarge?.copyWith(
-                                  color: context.colors.muted,
-                                  decoration: TextDecoration.lineThrough,
-                                )
-                              : text.titleMedium,
-                        ),
-                        if (!r.done) ...[
-                          Text(
-                            Reminder.kindLabels[r.kind] ?? r.kind,
-                            style: quiet,
-                          ),
-                          Text(formatDue(r.dueAt), style: quiet),
-                        ],
-                        if (label != null)
-                          Text(
-                            label,
-                            style: text.bodySmall?.copyWith(
-                              color: color,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  _DoneButton(title: r.title, done: _done, onTap: _toggle),
+    final tile = Pressable(
+      child: Material(
+        color: r.done ? Colors.transparent : context.colors.panel,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _openForm(context, r),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: r.done ? 2 : 12,
+            ),
+            child: Row(
+              children: [
+                if (!r.done) ...[
+                  FlipIn(widget.index, child: DateTile(due: r.dueAt)),
+                  const SizedBox(width: 14),
                 ],
-              ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        r.title,
+                        style: r.done
+                            ? text.bodyLarge?.copyWith(
+                                color: context.colors.muted,
+                                decoration: TextDecoration.lineThrough,
+                              )
+                            : text.titleMedium,
+                      ),
+                      if (!r.done) ...[
+                        Text(
+                          Reminder.kindLabels[r.kind] ?? r.kind,
+                          style: quiet,
+                        ),
+                        Text(formatDue(r.dueAt), style: quiet),
+                      ],
+                      if (label != null)
+                        Text(
+                          label,
+                          style: text.bodySmall?.copyWith(
+                            color: color,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _DoneButton(title: r.title, done: _done, onTap: _toggle),
+              ],
             ),
           ),
         ),
       ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: r.done
+          ? tile
+          : Dismissible(
+              key: ValueKey(r.id),
+              direction: DismissDirection.startToEnd,
+              // Springs back; the row then moves down to the done ones itself.
+              confirmDismiss: (_) async {
+                if (!_done) await _toggle();
+                return false;
+              },
+              background: Container(
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.symmetric(horizontal: 22),
+                decoration: BoxDecoration(
+                  color: context.colors.pocket,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Icon(
+                  Icons.check_rounded,
+                  size: 32,
+                  color: context.colors.onPocket,
+                ),
+              ),
+              child: tile,
+            ),
     );
   }
 }

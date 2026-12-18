@@ -2,6 +2,27 @@
 
 Newest entry on top. Every big update lands here (and in the branch's last commit message).
 
+## 18 Dec, late night — Jebby moves to OpenAI (live), "Le lun?" checker (Claude)
+
+**Decided by the user:** OpenAI instead of Groq ($5 credit), because the Groq plan allowed 100 replies a day. Local commit on `feat/pocket-ui`, not pushed. **The Worker is deployed.**
+
+**Bot (`worker/`)**
+- Model `gpt-6-luna`, backup `gpt-5.4-mini` when the first is slow (2.2 s), fails, or the guard rejects its reply. Both in `wrangler.toml`. Secret: `OPENAI_API_KEY`, also needed in `worker/.dev.vars`. `GROQ_API_KEY` is no longer used.
+- `qa/run.mjs` now runs the real Worker code, so guard and retry are tested too. A full run costs about 1 cent. Last run on the deployed code: 48/51; the misses were replies without slang. Live: 48/48 answered, median 1.4 s, slowest 3.9 s.
+- Costs like Bykea, petrol, fees are marked `essential` in code (`ESSENTIAL` in `src/prompt.js`), so the model no longer guesses.
+- Old app builds still say "Groq" in their privacy text: install the new APK on every phone.
+
+**Privacy:** the policy and the permission question name OpenAI and its 30-day log. Anyone who said yes to Groq is asked again (`BotConsent._company`); a no stays a no. OpenAI has no zero-retention by default.
+
+**App**
+- **"Le lun?"** (`lib/screens/home/check_screen.dart`), from Home and Jebby: type a price or tap costs to drop, and the pocket shows the new daily limit. Nothing is saved. All maths in `BotSnapshot.tryOut`, tested. "Jebby se poocho" sends the result as a question.
+- Coins fly out of or into the pocket when free money changes.
+- Reminders: 7-day strip (tap a day to add), swipe right to mark done (the round button stays).
+- Jebby: tappable questions above the text field.
+- Checked: analyze clean, 153/153 app tests, 19/19 Worker tests, renders in 3 of the 4 looks, release build installed on the emulator. Not on a real phone.
+
+---
+
 ## 18 Dec, night — Four themes the user can switch between (Claude)
 
 **Decided by the user:** the marigold look is out; the app ships with four looks and the user picks one. Local commit on `feat/pocket-ui`, not pushed.

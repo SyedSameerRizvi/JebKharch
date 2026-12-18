@@ -444,6 +444,15 @@ class PocketGauge extends StatelessWidget {
                   right: 0,
                   child: Pocket(mood: mood, alive: active),
                 ),
+                Positioned(
+                  // Keyed: the rows around it come and go with the budget.
+                  key: const ValueKey('coins'),
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: top + 24,
+                  child: _Coins(money: s.free),
+                ),
                 if (over && !MediaQuery.disableAnimationsOf(context))
                   Positioned(
                     top: 0,
@@ -559,4 +568,95 @@ class _MothPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MothPainter old) => t != old.t || colors != old.colors;
+}
+
+/// Coins fly out of the pocket when free money shrinks, and drop in when it
+/// grows. Nothing while it stays the same.
+class _Coins extends StatefulWidget {
+  const _Coins({required this.money});
+  final int money;
+  @override
+  State<_Coins> createState() => _CoinsState();
+}
+
+class _CoinsState extends State<_Coins> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+    value: 1,
+  );
+  bool _out = false;
+
+  @override
+  void didUpdateWidget(_Coins old) {
+    super.didUpdateWidget(old);
+    if (widget.money == old.money) return;
+    _out = widget.money < old.money;
+    if (!MediaQuery.disableAnimationsOf(context)) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: CustomPaint(painter: _CoinsPainter(_c, _out, context.colors)),
+  );
+}
+
+class _CoinsPainter extends CustomPainter {
+  _CoinsPainter(this.run, this.out, this.colors) : super(repaint: run);
+  final Animation<double> run;
+  final bool out;
+  final Palette colors;
+
+  // Where each coin crosses the pocket's edge, how far it drifts, its delay.
+  static const _coins = [
+    (.30, -.16, .00),
+    (.44, -.05, .12),
+    (.56, .06, .04),
+    (.68, .15, .18),
+    (.50, .01, .26),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (run.value == 1) return;
+    final edge = size.height - 12;
+    for (final (x, drift, delay) in _coins) {
+      final t = ((run.value - delay) / .74).clamp(0.0, 1.0);
+      if (t == 0 || t == 1) continue;
+      // 0 = in the pocket, 1 = high above it.
+      final away = out ? t : 1 - t;
+      final height = out
+          ? math.sin(away * math.pi * .62)
+          : Curves.easeOut.transform(away);
+      final at = Offset(
+        size.width * (x + drift * away),
+        edge - height * (edge - 14),
+      );
+      final alpha = (away < .7 ? 1 : (1 - away) / .3).toDouble();
+      canvas.save();
+      canvas.translate(at.dx, at.dy);
+      canvas.scale(math.cos(t * math.pi * 3).abs().clamp(.25, 1.0), 1); // spins
+      canvas.drawCircle(
+        Offset.zero,
+        11,
+        Paint()..color = colors.rivet.withValues(alpha: alpha),
+      );
+      canvas.drawCircle(
+        Offset.zero,
+        7.5,
+        Paint()..color = colors.stitch.withValues(alpha: alpha),
+      );
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CoinsPainter old) =>
+      out != old.out || colors != old.colors;
 }

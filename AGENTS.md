@@ -38,7 +38,7 @@ If a decision changes, update it **here** in the same PR.
 7. **Bot tone:** Gen Z slang, greets and talks in that style. Jebby is a friend first: small talk gets small talk, figures only for money questions. Replies are 2 to 4 short sentences (20 to 55 words) in Roman Urdu + English, also when the user writes in English (18 Dec).
 8. **The bot is the hero** (council verdict, 16 Dec). Categories and Reminders exist to feed it. Spend about half the build hours on the bot's prompt, persona and chat UI; the other screens can be plain.
 9. **The bot sees kharcha only, never reminders** (changed 18 Dec; the Reminders tab and its notifications stay). Notifications are fully local: scheduled on-device with fixed text, no LLM call. If the user asks the bot to remind them, it points to the Reminders tab and never claims it set one.
-10. **Honest privacy pitch:** "Your data lives on your phone. Want a backup? Sign up, and it's locked with your password, so even we can't read it. The bot gets only your budget and your recent messages to answer you." Never claim "nothing leaves the phone" or "nobody sees your kharcha": online bot messages go to our Worker and Groq.
+10. **Honest privacy pitch:** "Your data lives on your phone. Want a backup? Sign up, and it's locked with your password, so even we can't read it. The bot gets only your budget and your recent messages to answer you." Never claim "nothing leaves the phone" or "nobody sees your kharcha": online bot messages go to our Worker and OpenAI, which keeps them up to 30 days.
 11. **Positioning vs Batwa** (council verdict, 16 Dec). [Batwa](https://play.google.com/store/apps/details?id=com.batwa.app) is an existing Pakistani app that auto-reads bank SMS/PDFs on-device to show past spending. Line: **"Batwa tells you where your money went. Jugaar tells you how to make it last."** We look forward (allowance, fixed costs, deadlines, Rs/day), Batwa looks backward. Privacy is *not* our differentiator (Batwa is on-device too). Never build features that look like Batwa-lite.
 12. **Code does the math, the LLM only phrases it.** Every rupee figure (totals, free money, daily limit, % of allowance) is computed in Dart and sent in the snapshot. The system prompt forbids the model from calculating or inventing numbers; it may only quote snapshot values. A wrong number on stage ends the pitch.
 
@@ -48,7 +48,7 @@ If a decision changes, update it **here** in the same PR.
 - [ ] One **monthly allowance** number asked on first launch (the bot compares spending to it).
 - [ ] Slang is a **Roman Urdu + English mix** ("bhai Netflix aur Spotify dono? ek chor de, fr fr").
 - [ ] Bot = **real LLM via a tiny proxy** (Cloudflare Worker) + **scripted fallback** replies when offline.
-- [x] Bot sees only: allowance, category names + costs, totals computed from them, and the last 10 chat messages. No reminders, name, email or phone number. The proxy stores nothing. The bot teammate turns on Zero Data Retention in Groq.
+- [x] Bot sees only: allowance, category names + costs, totals computed from them, and the last 10 chat messages. No reminders, name, email or phone number. The proxy stores nothing; OpenAI keeps messages up to 30 days against abuse.
 - [ ] Demo on a **real Android phone**, mirrored to the projector with `scrcpy`.
 - [ ] Hackathon rules allow setup before the start but no feature code. **Check the rules page.** Also check the theme and judging criteria.
 - [ ] **Validate the pitch claim** "students spend mostly cash, JazzCash and money from parents, which bank SMS misses": ask 5 to 10 classmates before saying it on stage.
@@ -68,7 +68,7 @@ If a decision changes, update it **here** in the same PR.
 | Encryption | `cryptography` | Argon2id + AES-GCM for the backup |
 | Charts (nice-to-have) | `fl_chart` | Spending pie on home |
 | Bot proxy | Cloudflare Worker (`worker/`) | Holds the LLM API key as a secret |
-| LLM | **Groq `openai/gpt-oss-120b`** (decided 17 Dec) | Via the Worker; key in Worker secret `GROQ_API_KEY` |
+| LLM | **OpenAI `gpt-6-luna`**, backup `gpt-5.4-mini` (decided 18 Dec) | Via the Worker; key in Worker secret `OPENAI_API_KEY` |
 
 Do not add packages beyond this list without a one-line reason in the PR.
 
@@ -213,6 +213,7 @@ test/
 - The approved design is **The Pocket**: brief and mockups in `docs/design/pocket/`. Colours changed on 18 Dec: the user picks one of four looks (Night denim by default, Clean, Rooh Afza, Pista) with the palette button on Home. Use `context.colors`, never fixed colours. The colours in the old mockups no longer apply.
 - Bottom nav with 4 tabs: **Home**, **Kharcha** (categories), **Reminders**, **Jebby** (the bot).
 - Home: today's limit on a note in the pocket, fixed vs free bar, next deadline (or the biggest cost when over budget), "Jebby se poocho" button. Over budget it becomes "Kya cut karun?" and asks Jebby that question straight away.
+- "Le lun?" (from Home and Jebby): try a price or drop costs and see the new daily limit. Never saves anything.
 - Kharcha: paper slips above a pocket edge. Reminders: date tiles. Tap a row to edit; delete is inside the form.
 - Motion uses `lib/widgets/motion.dart` and Flutter's own tools: short, never blocks a tap, off when the phone asks for reduced motion.
 - Rounded icons in the nav, emoji for costs.

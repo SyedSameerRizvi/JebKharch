@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jebkharch/bot/snapshot.dart';
 import 'package:jebkharch/models/category.dart';
 import 'package:jebkharch/models/reminder.dart';
 import 'package:jebkharch/providers/account_provider.dart';
@@ -95,13 +96,43 @@ void smallLargeText(WidgetTester t) {
 }
 
 void main() {
+  testWidgets('coins fly only when free money changes, never with reduced '
+      'motion', (t) async {
+    for (final still in [false, true]) {
+      Widget at(int allowance) => MaterialApp(
+        theme: appTheme,
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: still),
+          child: PocketGauge(
+            snapshot: buildSnapshot(
+              allowance: allowance,
+              categories: const [],
+              now: DateTime(2026, 12, 18),
+            ),
+          ),
+        ),
+      );
+      await t.pumpWidget(at(20000));
+      await t.pumpAndSettle();
+      await t.pumpWidget(at(15000));
+      await t.pump(const Duration(milliseconds: 16));
+      expect(t.hasRunningAnimations, !still);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    }
+    await t.pumpWidget(const SizedBox());
+  });
+
   for (final still in [false, true]) {
     testWidgets('a slip is deleted from its form (still: $still)', (t) async {
       await open(
         t,
         'Kharcha',
         still: still,
-        cats: [cat(1, cost: 5000, name: 'Petrol'), cat(2, name: 'Canteen')],
+        cats: [
+          cat(1, cost: 5000, name: 'Petrol'),
+          cat(2, name: 'Canteen'),
+        ],
       );
       await t.tap(find.text('Petrol').hitTestable());
       await t.pumpAndSettle();
@@ -142,9 +173,8 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await open(t, 'Kharcha', cats: [cat(1), cat(2), cat(3)]);
-    final notes = ProviderScope.containerOf(
-      t.element(find.byType(Shell)),
-    ).read(categoriesProvider.notifier);
+    final notes = ProviderScope.containerOf(t.element(find.byType(Shell)))
+        .read(categoriesProvider.notifier);
     Future<void> step() => t.pump(const Duration(milliseconds: 60));
     await notes.delete(cat(2));
     await step();

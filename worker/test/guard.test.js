@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkReply, extractNumbers, safeEqual, sanitizeSnapshot, tidyReply } from "../src/guard.js";
+import { systemMessage } from "../src/prompt.js";
 import worker from "../src/index.js";
 
 const RAW = {
@@ -187,9 +188,9 @@ test("expense_claim: write claims fail, instructions pass", () => {
   ]) assert.equal(checkReply(r, SNAP, user), null, r);
 });
 
-// --- index.js with a mocked Groq ------------------------------------------
+// --- index.js with a mocked OpenAI ------------------------------------------
 
-const ENV = { APP_TOKEN: "t", GROQ_API_KEY: "k" };
+const ENV = { APP_TOKEN: "t", OPENAI_API_KEY: "k", MODEL: "m", BACKUP_MODEL: "b" };
 const req = (headers = {}, body = { snapshot: RAW, messages: [{ role: "user", content: "Spotify rakhun?" }] }) =>
   new Request("https://x/chat", {
     method: "POST",
@@ -197,7 +198,7 @@ const req = (headers = {}, body = { snapshot: RAW, messages: [{ role: "user", co
     body: JSON.stringify(body),
   });
 
-function mockGroq(...replies) {
+function mockLLM(...replies) {
   const sent = [];
   globalThis.fetch = async (_url, init) => {
     sent.push(JSON.parse(init.body));
@@ -208,7 +209,7 @@ function mockGroq(...replies) {
 }
 
 test("good reply -> 200 with security headers, sanitized snapshot in prompt", async () => {
-  const sent = mockGroq("Bykea Rs 4,000 hai bhai, Rs 1,421/day max 💀");
+  const sent = mockLLM("Bykea Rs 4,000 hai bhai, Rs 1,421/day max 💀");
   const res = await worker.fetch(req(), ENV);
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("cache-control"), "no-store");
@@ -220,15 +221,15 @@ test("good reply -> 200 with security headers, sanitized snapshot in prompt", as
 });
 
 test("bad reply then good reply -> retry succeeds", async () => {
-  const sent = mockGroq("Spotify Rs 999 ka hai", "Bykea Rs 4,000 hai bhai");
+  const sent = mockLLM("Spotify Rs 999 ka hai", "Bykea Rs 4,000 hai bhai");
   const res = await worker.fetch(req(), ENV);
   assert.equal(res.status, 200);
-  assert.equal(sent.length, 2);
+  assert.deepEqual(sent.map((s) => s.model), ["m", "b"]);
   assert.match(sent[1].messages.at(-1).content, /not in the user's data/);
 });
 
 test("bad reply twice -> 502 guardrail", async () => {
-  const sent = mockGroq("Bitcoin le le bhai");
+  const sent = mockLLM("Bitcoin le le bhai");
   const res = await worker.fetch(req(), ENV);
   assert.equal(res.status, 502);
   assert.deepEqual(await res.json(), { error: "guardrail" });
@@ -236,7 +237,7 @@ test("bad reply twice -> 502 guardrail", async () => {
 });
 
 test("wrong content-type -> 415, bad token -> 401", async () => {
-  mockGroq("x");
+  mockLLM("x");
   assert.equal((await worker.fetch(req({ "content-type": "text/plain" }), ENV)).status, 415);
   assert.equal((await worker.fetch(req({ "x-jeb-token": "nope" }), ENV)).status, 401);
 });
@@ -250,7 +251,7 @@ test("rate limiter -> 429, keyed on client IP", async () => {
 });
 
 test("body cap counts UTF-8 bytes, not JS chars", async () => {
-  mockGroq("Bykea Rs 4,000 hai bhai");
+  mockLLM("Bykea Rs 4,000 hai bhai");
   const withName = (n) => ({
     snapshot: { ...RAW, categories: [{ name: "پ".repeat(n), cost: 1 }] },
     messages: [{ role: "user", content: "Spotify rakhun?" }],
@@ -270,4 +271,38 @@ test("upstream error -> 502 upstream", async () => {
   const res = await worker.fetch(req(), ENV);
   assert.equal(res.status, 502);
   assert.deepEqual(await res.json(), { error: "upstream" });
+});
+
+test("the model never sees zero or minus amounts, and needs are marked", () => {
+  const msg = systemMessage(sanitizeSnapshot({
+    allowance: 10000, total: 12000, free: -2000, over_budget_by: 2000, days_left: 5, daily_limit: 0,
+    categories: [
+      { name: "Bykea", cost: 7000, daily_limit_if_dropped: 1000 },
+      { name: "Netflix", cost: 1100, daily_limit_if_dropped: 0 },
+      { name: "Foodpanda", cost: 3900, daily_limit_if_dropped: 380 },
+    ],
+  }), "now");
+  const data = JSON.parse(msg.match(/<data>\n(.*)\n<\/data>/)[1]);
+  assert.equal(data.over_budget_by, 2000);
+  assert.ok(!("free" in data));
+  assert.equal(data.daily_limit, "nothing left per day");
+  assert.equal(data.categories[0].essential, true);
+  assert.equal(data.categories[1].essential, false);
+  assert.equal(data.categories[1].daily_limit_if_dropped, "nothing left per day");
+  assert.equal(data.categories[2].daily_limit_if_dropped, 380);
+});
+
+test("one slow call -> asked again; a second one -> 502", async () => {
+  let calls = 0;
+  const slow = () => { throw new DOMException("slow", "TimeoutError"); };
+  globalThis.fetch = async () => {
+    if (++calls === 1) slow();
+    return new Response(JSON.stringify({ choices: [{ message: { content: "Bykea Rs 4,000 hai bhai" } }] }));
+  };
+  assert.equal((await worker.fetch(req(), ENV)).status, 200);
+  assert.equal(calls, 2);
+  calls = 0;
+  globalThis.fetch = async () => { calls++; slow(); };
+  assert.equal((await worker.fetch(req(), ENV)).status, 502);
+  assert.equal(calls, 2);
 });

@@ -1,15 +1,16 @@
 // Jebby (Jugaar app) bot proxy (AGENTS.md 8): one route, POST /chat.
 // Holds the API key, adds the system prompt, stores and logs nothing.
-import { SYSTEM_PROMPT } from "./prompt.js";
+import { systemMessage } from "./prompt.js";
 import { NUDGE, checkReply, safeEqual, sanitizeSnapshot, stripControl, tidyReply } from "./guard.js";
 
-const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
+const LLM_URL = "https://api.openai.com/v1/chat/completions";
 
 const MAX_BODY = 12_000; // bytes
 const MAX_MESSAGES = 10;
 const MAX_CHARS = 500; // per message, same cap as the app's text field
-const LLM_TIMEOUT_MS = 6_500; // answer before the app's 8 s timeout
-const RETRY_BEFORE_MS = 3_500; // only retry a bad reply if there's time left
+const LLM_TIMEOUT_MS = 6_500; // for the whole answer, before the app's 8 s timeout
+const SECOND_TRY_MS = 2_200; // replies take 1 to 3 s, but now and then one hangs
+const RETRY_BEFORE_MS = 4_000; // only retry a bad reply if there's time left
 
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -38,26 +39,39 @@ function cleanMessages(raw) {
   return msgs;
 }
 
-async function askGroq(env, messages) {
-  const res = await fetch(GROQ_URL, {
+async function ask(env, messages, signal, model = env.MODEL) {
+  const res = await fetch(LLM_URL, {
     method: "POST",
-    signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
+    signal,
     headers: {
-      authorization: `Bearer ${env.GROQ_API_KEY}`,
+      authorization: `Bearer ${env.OPENAI_API_KEY}`,
       "content-type": "application/json",
     },
     body: JSON.stringify({
-      model: env.MODEL || "openai/gpt-oss-120b",
-      // Reasoning model: keep thinking short (8 s app timeout) and out of the reply.
-      reasoning_effort: "low",
-      reasoning_format: "hidden",
-      max_completion_tokens: 1024, // includes reasoning tokens; replies are 2-4 sentences
+      model,
+      reasoning_effort: "none", // the app waits 8 s at most
+      store: false, // keep chats out of the OpenAI dashboard
+      max_completion_tokens: 300, // replies are 2 or 3 sentences
       messages,
     }),
   });
   if (!res.ok) throw new Error(`status ${res.status}`);
   const data = await res.json();
   return tidyReply(data?.choices?.[0]?.message?.content ?? "");
+}
+
+// Failed, or nothing yet: ask the backup model too (when one model hangs, asking
+// it again hangs as well) and take the faster reply.
+async function askFast(env, messages, signal) {
+  const first = ask(env, messages, signal);
+  const reply = await Promise.race([
+    first.catch(() => null),
+    new Promise((done) => setTimeout(done, SECOND_TRY_MS)),
+  ]);
+  if (reply != null) return reply;
+  return Promise.any([first, ask(env, messages, signal, env.BACKUP_MODEL)]).catch((e) => {
+    throw e.errors[1];
+  });
 }
 
 export default {
@@ -106,26 +120,24 @@ export default {
       timeStyle: "short",
     });
     const chat = [
-      {
-        role: "system",
-        content: `${SYSTEM_PROMPT}\n\nCurrent time (Asia/Karachi): ${now}\n<snapshot>\n${JSON.stringify(snapshot)}\n</snapshot>`,
-      },
+      { role: "system", content: systemMessage(snapshot, now) },
       ...messages,
     ];
     // Numbers the user typed (or today's date) may be echoed back.
     const userTexts = [now, ...messages.filter((m) => m.role === "user").map((m) => m.content)];
 
     const started = Date.now();
+    const signal = AbortSignal.timeout(LLM_TIMEOUT_MS);
     try {
-      let reply = await askGroq(env, chat);
+      let reply = await askFast(env, chat, signal);
       let problem = checkReply(reply, snapshot, userTexts);
       if (problem && Date.now() - started < RETRY_BEFORE_MS) {
         console.error(`guard:${problem}`); // reason code only, never content
-        reply = await askGroq(env, [
+        reply = await ask(env, [
           ...chat,
           { role: "assistant", content: reply || "..." },
           { role: "system", content: `Rewrite your last reply. ${NUDGE[problem]}` },
-        ]);
+        ], signal, env.BACKUP_MODEL);
         problem = checkReply(reply, snapshot, userTexts);
       }
       if (problem) {

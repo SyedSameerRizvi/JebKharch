@@ -6,8 +6,11 @@ import '../../providers/reminders_provider.dart';
 
 /// Add or edit one reminder. Saving schedules/reschedules its notification.
 class ReminderFormScreen extends ConsumerStatefulWidget {
-  const ReminderFormScreen({super.key, this.reminder});
+  const ReminderFormScreen({super.key, this.reminder, this.day});
   final Reminder? reminder;
+
+  /// A new reminder starts on this day, at 11:59 PM.
+  final DateTime? day;
 
   @override
   ConsumerState<ReminderFormScreen> createState() => _ReminderFormState();
@@ -17,13 +20,14 @@ class _ReminderFormState extends ConsumerState<ReminderFormScreen> {
   final _form = GlobalKey<FormState>();
   late final _title = TextEditingController(text: widget.reminder?.title);
   late String _kind = widget.reminder?.kind ?? 'assignment';
-  late DateTime _due = widget.reminder?.dueAt ?? _tomorrowNight();
+  late DateTime _due = widget.reminder?.dueAt ?? _night();
   late int _lead = widget.reminder?.remindBeforeMin ?? 1440;
   bool _saving = false;
 
-  static DateTime _tomorrowNight() {
+  DateTime _night() {
     final n = DateTime.now();
-    return DateTime(n.year, n.month, n.day + 1, 23, 59);
+    final d = widget.day ?? DateTime(n.year, n.month, n.day + 1);
+    return DateTime(d.year, d.month, d.day, 23, 59);
   }
 
   @override

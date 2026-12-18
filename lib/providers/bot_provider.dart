@@ -19,16 +19,22 @@ final botConsentProvider = AsyncNotifierProvider<BotConsent, bool?>(
 );
 
 class BotConsent extends AsyncNotifier<bool?> {
+  // A yes counts only for the company named in the question. The old '1' was
+  // for Groq, so it is asked again. Changing company: change this too.
+  static const _company = 'openai';
+
   @override
   Future<bool?> build() async =>
       switch (await ref.read(databaseProvider).getSetting('bot_consent')) {
-        '1' => true,
+        _company => true,
         '0' => false,
         _ => null,
       };
 
   Future<void> set(bool on) async {
-    await ref.read(databaseProvider).setSetting('bot_consent', on ? '1' : '0');
+    await ref
+        .read(databaseProvider)
+        .setSetting('bot_consent', on ? _company : '0');
     state = AsyncData(on);
   }
 }

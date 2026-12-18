@@ -141,7 +141,8 @@ Future<_SlowBot> _open(
 }
 
 void main() {
-  for (final consent in ['1', null]) {
+  // '1' is an old yes to Groq: asked again.
+  for (final consent in ['openai', '1', null]) {
     testWidgets('Home "Kya cut karun?" is asked and answered (consent: '
         '$consent)', (t) async {
       final bot = _SlowBot(url: 'https://bot.test');
@@ -168,7 +169,7 @@ void main() {
       await t.tap(find.text('Kya cut karun?'));
       await t.pump();
       await t.pump(const Duration(milliseconds: 400));
-      if (consent == null) {
+      if (consent != 'openai') {
         expect(bot.questions, isEmpty); // nothing sent before the yes
         await t.tap(find.text('Use AI'));
         await t.pump();
@@ -571,14 +572,16 @@ void main() {
       expect(db.saved, isEmpty);
     });
 
-    test('the snapshot never carries reminders, even when the DB has them',
-        () async {
-      final db = _Database();
-      expect(await db.reminders(), isNotEmpty);
-      final json = (await loadSnapshot(db)).toJson();
-      expect(json.containsKey('upcoming'), isFalse);
-      expect(jsonEncode(json), isNot(contains('Ammi')));
-    });
+    test(
+      'the snapshot never carries reminders, even when the DB has them',
+      () async {
+        final db = _Database();
+        expect(await db.reminders(), isNotEmpty);
+        final json = (await loadSnapshot(db)).toJson();
+        expect(json.containsKey('upcoming'), isFalse);
+        expect(jsonEncode(json), isNot(contains('Ammi')));
+      },
+    );
   });
 
   group('Codex review fixes', () {

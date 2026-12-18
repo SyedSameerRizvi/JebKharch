@@ -10,6 +10,7 @@ import '../../providers/account_provider.dart';
 import '../../providers/bot_provider.dart';
 import '../../providers/categories_provider.dart';
 import '../../providers/reminders_provider.dart';
+import '../home/check_screen.dart';
 import '../account/account_screen.dart';
 import '../categories/categories_screen.dart';
 import '../privacy/privacy_screen.dart';
@@ -304,6 +305,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   },
                 ),
               ),
+              if (messages.isNotEmpty && pending == null)
+                _QuickAsks(
+                  input: _input,
+                  waiting: waiting,
+                  s: snapshot.value,
+                  last: messages
+                      .where((m) => m.role == 'user')
+                      .lastOrNull
+                      ?.content,
+                  onAsk: _send,
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
                 child: Row(
@@ -618,6 +630,75 @@ class _ConfirmCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Questions to tap, above the text field. Away while typing or waiting.
+class _QuickAsks extends StatelessWidget {
+  const _QuickAsks({
+    required this.input,
+    required this.waiting,
+    required this.s,
+    required this.last,
+    required this.onAsk,
+  });
+  final TextEditingController input;
+  final bool waiting;
+  final BotSnapshot? s;
+
+  /// Just asked, so not offered again.
+  final String? last;
+  final ValueChanged<String> onAsk;
+  @override
+  Widget build(BuildContext context) {
+    final money = (s?.allowance ?? 0) > 0;
+    return ValueListenableBuilder(
+      valueListenable: input,
+      builder: (context, value, _) => AnimatedSize(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 250),
+        curve: Curves.easeOutCubic,
+        child: waiting || value.text.isNotEmpty
+            ? const SizedBox(width: double.infinity)
+            : SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  children: [
+                    if (money)
+                      _Arrive(
+                        child: ActionChip(
+                          avatar: const Icon(Icons.shopping_bag_outlined),
+                          label: const Text('Le lun?'),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const CheckScreen(),
+                            ),
+                          ),
+                        ),
+                      ),
+                    for (final q in [
+                      if (money && s!.categories.isNotEmpty) 'Kya cut karun?',
+                      if (money) 'Aaj ka kitna bachta hai?',
+                      if (money) 'Mera budget theek hai?',
+                      'Kuch mazay ka sunao',
+                    ])
+                      if (q != last)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 8),
+                          child: _Arrive(
+                            child: ActionChip(
+                              label: Text(q),
+                              onPressed: () => onAsk(q),
+                            ),
+                          ),
+                        ),
+                  ],
+                ),
+              ),
       ),
     );
   }
