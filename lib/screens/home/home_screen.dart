@@ -1,145 +1,240 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import '../../bot/greetings.dart';
+import '../../bot/snapshot.dart';
 import '../../providers/bot_provider.dart';
 import '../../models/category.dart';
 import '../../models/reminder.dart';
 import '../../providers/account_provider.dart';
-import '../../providers/categories_provider.dart';
 import '../../providers/reminders_provider.dart';
+import '../../theme.dart';
+import '../../widgets/pocket.dart';
+import '../../widgets/date_tile.dart';
 import '../account/account_screen.dart';
+import '../categories/category_form_screen.dart';
 import '../shell.dart';
 
-/// Home tab (AGENTS.md 12): greeting, total vs allowance, next 3 reminders,
-/// "Ask the bot".
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
-
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final text = Theme.of(context).textTheme;
-    final colors = Theme.of(context).colorScheme;
-    final nickname = ref.watch(displayNameProvider);
-    final total = monthlyTotal(ref.watch(categoriesProvider).value ?? []);
-    final allowance = ref.watch(allowanceProvider).value ?? 0;
+  ConsumerState<HomeScreen> createState() => _HomeState();
+}
+
+class _HomeState extends ConsumerState<HomeScreen> {
+  BotSnapshot? _shown;
+  @override
+  Widget build(BuildContext context) {
+    final data = ref.watch(snapshotProvider);
+    final visible = ref.watch(tabProvider) == 0;
+    if (_shown == null || visible) {
+      final next = data.value;
+      if (next != null) {
+        if (_shown != null &&
+            _shown!.overBy == 0 &&
+            next.overBy > 0 &&
+            visible) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) HapticFeedback.lightImpact();
+          });
+        }
+        _shown = next;
+      }
+    }
+    final s = _shown;
+    final name = ref.watch(displayNameProvider);
     final now = DateTime.now();
     final next = sortForList(
       ref.watch(remindersProvider).value ?? [],
       now,
-    ).where((r) => !r.done).take(3).toList();
-    final pct = percentOfAllowance(total, allowance);
-    final free = allowance - total;
-
+    ).where((r) => !r.done).firstOrNull;
+    final text = Theme.of(context).textTheme;
+    void tab(int i) => ref.read(tabProvider.notifier).select(i);
     return Scaffold(
       appBar: AppBar(
-        // Long-press = hidden demo switch for the "in 1 minute" lead time (7.2).
         title: GestureDetector(
           onLongPress: () {
             ref.read(demoModeProvider.notifier).toggle();
-            final on = ref.read(demoModeProvider);
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(on ? 'Demo mode on 🎬' : 'Demo mode off')),
+              SnackBar(
+                content: Text(
+                  ref.read(demoModeProvider)
+                      ? 'Demo mode on 🎬'
+                      : 'Demo mode off',
+                ),
+              ),
             );
           },
           child: const Text('JebKharch'),
         ),
         actions: const [AccountButton()],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            margin: const EdgeInsets.only(bottom: 12),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                ref
-                        .watch(snapshotProvider)
-                        .whenOrNull(
-                          data: (s) => greeting(s, nickname: nickname),
-                        ) ??
-                    'Assalam o alaikum${nickname == null || nickname.isEmpty ? '' : ' $nickname'} 👋',
-                style: text.titleMedium,
-              ),
-            ),
-          ),
-          Card(
-            margin: const EdgeInsets.only(bottom: 12),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Monthly kharcha', style: text.labelLarge),
-                  Text(
-                    formatRs(total),
-                    style: text.displaySmall?.copyWith(
-                      color: free < 0 && allowance > 0
-                          ? colors.error
-                          : colors.primary,
+      body: s == null
+          ? Center(
+              child: data.hasError
+                  ? TextButton(
+                      onPressed: () => ref.invalidate(snapshotProvider),
+                      child: const Text('Couldn’t load budget. Retry'),
+                    )
+                  : const CircularProgressIndicator(),
+            )
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+              children: [
+                Text(
+                  homeGreeting(s, nickname: name),
+                  style: text.bodyLarge?.copyWith(color: PocketColors.muted),
+                ),
+                const SizedBox(height: 22),
+                PocketGauge(snapshot: s),
+                if (s.allowance == 0) ...[
+                  Text('Allowance set nahi hai', style: text.titleLarge),
+                  FilledButton(
+                    onPressed: () => tab(1),
+                    child: const Text('Set allowance in Kharcha'),
+                  ),
+                ] else ...[
+                  const SizedBox(height: 16),
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(
+                      begin: (s.total / s.allowance).clamp(0, 1),
+                      end: (s.total / s.allowance).clamp(0, 1),
+                    ),
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 600),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, v, _) => LinearProgressIndicator(
+                      value: v,
+                      minHeight: 12,
+                      borderRadius: BorderRadius.circular(8),
+                      color: s.overBy > 0
+                          ? PocketColors.coral
+                          : PocketColors.note,
+                      backgroundColor: PocketColors.mint,
+                      semanticsLabel: '${s.pctOf(s.total)}% of allowance fixed',
                     ),
                   ),
-                  if (allowance > 0) ...[
-                    const SizedBox(height: 8),
-                    LinearProgressIndicator(
-                      minHeight: 9,
-                      borderRadius: BorderRadius.circular(8),
-                      color: free < 0 ? colors.error : colors.primary,
-                      value: pct.clamp(0, 100) / 100,
-                      // Bar semantics must stay 0..100%; the real % is in the text below.
-                      semanticsLabel: 'Spent of allowance',
-                    ),
-                    const SizedBox(height: 8),
-                    Text('$pct% of ${formatRs(allowance)} allowance'),
-                    const SizedBox(height: 8),
-                    Text(
-                      free < 0
-                          ? 'Budget se ${formatRs(-free)} upar 💀'
-                          : 'Free: ${formatRs(free)} · ${formatRs(dailyLimit(free, now))}/day till month-end',
-                    ),
-                  ] else
-                    const Text(
-                      'Allowance set nahi hai. Kharcha tab mein set karo.',
+                  const SizedBox(height: 8),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 20,
+                    runSpacing: 4,
+                    children: [
+                      Text('${formatRs(s.total)} fixed'),
+                      Text(
+                        s.overBy > 0
+                            ? '${formatRs(s.allowance)} allowance'
+                            : '${formatRs(s.free)} free',
+                      ),
+                    ],
+                  ),
+                  if (s.categories.isEmpty)
+                    TextButton(
+                      onPressed: () => tab(1),
+                      child: const Text('Add your first cost in Kharcha'),
                     ),
                 ],
-              ),
-            ),
-          ),
-          Card(
-            margin: const EdgeInsets.only(bottom: 12),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Next deadlines', style: text.titleMedium),
-                  const SizedBox(height: 8),
-                  if (next.isEmpty)
-                    const Text('Koi deadline nahi abhi. Chill 😌')
-                  else
-                    for (final r in next)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(r.title),
-                        subtitle: Text(
-                          '${Reminder.kindLabels[r.kind] ?? r.kind} · ${formatDue(r.dueAt)}'
-                          '${statusOf(r, now) == ReminderStatus.overdue ? ' · Overdue' : ''}',
+                const SizedBox(height: 18),
+                if (s.overBy > 0 && s.categories.isNotEmpty)
+                  Card(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              CategoryFormScreen(category: s.categories.first),
                         ),
                       ),
-                ],
-              ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            Text(
+                              s.categories.first.emoji ?? '💸',
+                              style: const TextStyle(fontSize: 28),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    s.dailyIfDropped(s.categories.first) > 0
+                                        ? '${s.categories.first.name} chora to ${formatRs(s.dailyIfDropped(s.categories.first))}/day'
+                                        : s.categories.first.name,
+                                    style: text.titleMedium,
+                                  ),
+                                  Text(
+                                    'Sab se bara kharcha, ${formatRs(s.categories.first.monthlyCost)}',
+                                    style: text.bodySmall?.copyWith(
+                                      color: PocketColors.muted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Card(
+                    child: InkWell(
+                      onTap: () => tab(2),
+                      borderRadius: BorderRadius.circular(20),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: next == null
+                            ? const Text('Koi deadline nahi abhi. Chill 😌')
+                            : Row(
+                                children: [
+                                  SizedBox(
+                                    width: 64,
+                                    child: Text(
+                                      deadlineLabel(next.dueAt, now),
+                                      style: text.headlineSmall?.copyWith(
+                                        color: PocketColors.mint,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          next.title,
+                                          style: text.titleMedium,
+                                        ),
+                                        Text(
+                                          '${formatDue(next.dueAt)}${statusOf(next, now) == ReminderStatus.overdue ? ' · Overdue' : ''}',
+                                          style: text.bodySmall,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const Icon(Icons.arrow_forward_rounded),
+                                ],
+                              ),
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () => tab(botTab),
+                  icon: const Icon(Icons.chat_bubble_outline_rounded),
+                  label: Text(
+                    s.overBy > 0 ? 'Kya cut karun?' : 'Bot se poocho',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const BackupCard(),
+              ],
             ),
-          ),
-          const BackupCard(),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            onPressed: () => ref.read(tabProvider.notifier).select(botTab),
-            icon: const Text('🤖'),
-            label: const Text('Ask the bot'),
-          ),
-        ],
-      ),
     );
   }
 }

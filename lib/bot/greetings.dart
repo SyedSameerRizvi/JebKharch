@@ -27,3 +27,20 @@ String greeting(BotSnapshot s, {String? nickname}) {
   return '$hi ${formatRs(s.total)} already gaya fixed kharchon mein, $pct% of your '
       'jeb kharch. $vibe $daily';
 }
+
+/// Compact Home greeting; chat retains the detailed greeting above.
+String homeGreeting(BotSnapshot s, {String? nickname}) {
+  final name = nickname == null || nickname.trim().isEmpty
+      ? 'bestie'
+      : nickname.trim();
+  final vibe = s.overBy > 0
+      ? 'Thora control.'
+      : s.allowance == 0
+      ? 'Apni jeb tayyar kar.'
+      : (s.pctOf(s.total) ?? 0) < 30
+      ? 'Solid 😎'
+      : (s.pctOf(s.total) ?? 0) < 60
+      ? 'Not bad, not great.'
+      : 'Aaram se, bhai.';
+  return 'Assalam o alaikum $name. $vibe';
+}
