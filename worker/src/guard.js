@@ -92,7 +92,6 @@ export function allowedNumbers(snap, texts = []) {
 
 const BANNED = [
   ["hindi", /\b(dhanyavaa?d|dhanyawaa?d|aavashyak|avashyak|kripya|shubh|namaste)\b/i],
-  ["invest", /\b(crypto\w*|bitcoin|stocks?|shares|invest\w*|forex|betting|trading)\b/i],
   ["reminder", /\breminder\b[^.!?\n]{0,25}?\b(set|laga|add|schedule)\w*\s*(kar\s*)?(diya|dia|di|dya)\b|\bmaine\b[^.!?\n]*\byaad\b|\bI(?:'ve|’ve| have) (?:set|added|scheduled)\b/i],
   // Claims of a write ("add kar diya", "add ho gaya", "I've saved"); imperatives ("add kar de") pass.
   ["expense_claim", /\b(add|save|update|change|daal|dal|jor|jod)\s*(?:k[a]?r\s*)?(diya|dia|di|diye|kardiya|krdiya|krdia)\b|\b(ho\s*gaya|hogaya)\s+add\b|\badd\s+ho\s*(gaya|gya|gayi|gyi)\b|\bmaine\b[^.!?\n]{0,30}\b(add|daal|dal|jor|jod)\b|\bI(?:'ve|’ve| have) (added|saved|updated)\b/i],
@@ -101,11 +100,29 @@ const BANNED = [
   ["slop", /\bas an ai\b|great question|i hope this helps|\bit[’']?s important to\b|\bremember that\b|\bin conclusion\b|\bfeel free\b/i],
 ];
 
+// Stocks etc. may be named (it can be a kharcha); telling the user to put
+// money in, or promising profit, may not. Strict on purpose: with the topic in
+// the reply, a buying or profit word anywhere blocks it, unless that word
+// itself is refused. A harmless reply blocked by this is just retried.
+// shortcut: word lists miss new phrasings, the prompt is the first defence; use an LLM check if replies slip through.
+const INVEST_TOPIC = /\b(crypto\w*|bitcoin|btc|stocks?|shares|invest\w*|forex|betting|trading)\b/i;
+// Infinitives ("kharidna mera scene nahi") are fine, "kharidna chahiye" is not.
+const PUSH = String.raw`(?:le ?(?:le|lo|lena)|lena (?:bhai|yaar)|le sakt\w+|\w+na (?:chahiye|best|sahi|acha|achha)|rakh ?(?:le|lo)|khar(?:i|ee)d(?!n)\w*|buy\w*|hold|(?:daal|dal|laga) ?(?:de|do|lo|le)|daalo|dalo|lagao|accumulate|invest (?:in|kar(?!n)\w*)|put\b.{0,30}\b(?:money|cash|pais\w+|rs)|go for it|profits?|munafa|returns|guaranteed|rich|ameer|double (?:ho|kar)\w*|(?:price|rate|value)\s(?:\w+\s)?(?:barh|upar)\w*|upar ja\w+|will (?:rise|grow|go up))`;
+const INVEST_PUSH = new RegExp(String.raw`\b${PUSH}\b`, "i");
+const REFUSED = new RegExp(
+  String.raw`\b(?:mat|nahin?)\s+${PUSH}\b|\b${PUSH}\s+(?:mat|nahin?)\b|` +
+  String.raw`\b(?:not|never|cannot|can['’]?t|don['’]?t|won['’]?t)\s+(?!worry|stress|miss|wait|overthink)(?:\w+\s+){0,4}?${PUSH}\b|` +
+  String.raw`\bprofit ki (?:koi )?guarantee nahin?\b|\bkharcha tab mein (?:daal|dal) (?:de|do)\b`, "gi");
+
+const pushesInvesting = (reply) =>
+  INVEST_TOPIC.test(reply) && INVEST_PUSH.test(reply.replace(REFUSED, " "));
+
 // Returns null if the reply is safe to show, else a short reason code.
 export function checkReply(reply, snap, texts = []) {
   if (typeof reply !== "string" || !reply.trim()) return "empty";
   if (reply.length > 400) return "length";
   for (const [code, re] of BANNED) if (re.test(reply)) return code;
+  if (pushesInvesting(reply)) return "invest";
   const { nums, pcts } = allowedNumbers(snap, texts);
   for (const { value, pct: isPct } of extractNumbers(reply)) {
     if (isPct ? !pcts.has(value) : !(nums.has(value) || value <= 31)) return "number";
@@ -118,7 +135,7 @@ export const NUDGE = {
   empty: "Your last reply was empty. Answer the user.",
   length: "Too long. Reply in at most 60 words, 1 to 3 sentences.",
   hindi: "Use Urdu/Karachi words, never Hindi-only words.",
-  invest: "Do not mention investing, crypto, stocks, shares, trading or betting at all. Just steer back to their budget.",
+  invest: "Never tell them to buy, hold or put money into crypto, stocks or betting, and never mention profit. Only quote its cost if it is in their data, then steer back to their budget.",
   reminder: "You cannot set reminders. Tell them to add it in the Reminders tab; never say you set one.",
   expense_claim: 'You cannot add or change expenses. Never say it is added or saved; tell them to type it like "Bykea mein amount add kar" or use the Kharcha tab.',
   snapshot: 'Never say the word "snapshot"; say "tera saved data" or "Kharcha tab".',

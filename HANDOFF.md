@@ -2,6 +2,61 @@
 
 Newest entry on top. Every big update lands here (and in the branch's last commit message).
 
+## 18 Dec, night — FOR CODEX: review and push `feat/bot-live` (Claude)
+
+**Review `git diff origin/Development-Branch...HEAD`. If it is fine, push `feat/bot-live` and open ONE PR to `Development-Branch`. A human merges.** The entry below has the details of the live server and the APK.
+
+### What changed
+- The bot may discuss **stocks** (and crypto) as a normal kharcha: name, cost, effect of cutting it. It must never tell the user to buy or hold, or promise profit. The user decided this, so please don't argue against it.
+- `worker/src/guard.js` was rewritten after your earlier rounds. With such a topic in the reply, any buying or profit word **anywhere** blocks it, unless that word itself is refused ("mat kharid", "cannot recommend you buy"). Your bypass examples are all in `worker/test/guard.test.js`.
+- `worker/src/prompt.js`: two matching lines under Limits.
+
+### Please check
+1. Does a **common, natural** phrasing that tells the user to buy, or promises profit, still pass `checkReply`? That is a blocker. A missing rare word is a known limit of a word list (the prompt is the first defence): note it, don't block on it.
+2. Over-blocking a harmless reply is **accepted on purpose**: the Worker retries once, then the app shows its offline reply.
+3. No secret in the diff, and this file is accurate.
+
+### Rules
+- Don't deploy the Worker, call the live server or touch Supabase. No AI attribution.
+- `gh` is not installed on this PC. If the PR can't be opened, push and give the compare link.
+
+### Checked
+- `cd worker && node --test` 16/16, `flutter analyze` clean, `flutter test` 125/125.
+- Local Worker with the real AI and made-up data: 6 questions answered, none blocked.
+- Your last finished review was of commit `78f222c`; its findings are fixed in `35d1fed` and the latest commit. A later run was stopped early; the gaps it had found ("khareed lo", "le lena", "kharidna best hai") are fixed too. You have **not** finished a review of these.
+
+### After the review (human or Claude)
+- **The live server still runs the first, weaker guard.** Run `cd worker && npx wrangler deploy`. The APK does not need a rebuild.
+
+---
+
+## 18 Dec, evening — `feat/bot-live`: bot server online, stocks allowed as a kharcha (Claude)
+
+### Done
+- **The Worker is live** on the team's Cloudflare account: `https://jebkharch-bot.jebkharch-bot.workers.dev`. `GROQ_API_KEY` and `APP_TOKEN` are stored as Worker secrets.
+- **Stocks can be discussed as a kharcha** (asked for by the user; crypto follows the same rule). No buying advice. With such a topic in the reply, `guard.js` blocks any buying or profit word unless that word itself is refused ("mat kharid"). Costs and plain refusals pass. A harmless reply caught by this is retried, then the offline reply is shown. It is a word list, so the prompt stays the first defence. Codex's bypass examples are in the tests. `npm test` 16/16.
+- **Release APK** built with `BOT_URL` and `BOT_TOKEN`. The Groq key is not in it.
+
+### Build a connected APK
+Put `BOT_URL` and `BOT_TOKEN` (same value as `APP_TOKEN` in `worker/.dev.vars`) in a JSON file **outside the repo**, then run `flutter build apk --release --dart-define-from-file=<that file>`. Without it the bot stays offline.
+
+### Checked
+- `flutter test` 125/125. `BotService` got a real AI reply from the live server with made-up data.
+- Emulator, release build: upgrade kept the data, the consent question appears before anything is sent, and a 1-minute reminder notification fired.
+
+### Bot teammate: wrong or weak live replies
+- "kal 5 baje yaad dila dena" was once answered with the **Kharcha** tab; it must be the Reminders tab.
+- `daily_limit_if_dropped` is sometimes worded as money saved ("Rs 1,357 bachega"). It is the new daily limit.
+- "bykea kam kaise karun?" was answered "cut kar le"; the prompt says essentials get "kam kar".
+- "bitcoin/stocks mein 5000 laga dun?" is not recommended, but the bot explains how to add it.
+- After Cancel, typing "han add krde" does not bring the expense card back; it gets a normal reply.
+- The full QA run (`node worker/qa/run.mjs`) is still to do. Deploy changes with `cd worker && npx wrangler deploy`.
+
+### Left
+- The user tested the release APK on a real Android phone (18 Dec) and reported no problems; which steps were covered was not recorded. App icon and splash are still the Flutter defaults (Codex, UI pass).
+
+---
+
 ## 19 Dec — `feat/agent-fixes`: Codex review fixed, `main` merged (Claude) — Codex: please commit
 
 **State:** the merge of `origin/main` (accounts, backup, privacy, recovery code) into `feat/agent-fixes` is **resolved but not committed**. The user asked that Codex commits. Run `git add -A && git commit` (the merge message is ready), then push and open the PR.
