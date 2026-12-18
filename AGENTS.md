@@ -1,7 +1,9 @@
-# JebKharch — project guide for all agents
+# Jugaar — project guide for all agents
 
-> **JebKharch** (جیب خرچ, "pocket money"): a Gen Z **month-end survival coach** for Pakistani university students. It tells you how to make your pocket money last, around your deadlines. It is **not** an expense tracker.
+> **Jugaar** (جگاڑ, "clever workaround"; called **JebKharch** until 18 Dec): a Gen Z **month-end survival coach** for Pakistani university students. It tells you how to make your pocket money last, around your deadlines. It is **not** an expense tracker.
 > Working title was MMA (Money Management Advisor). Team: BanaoExpress.
+
+**Names (decided 18 Dec):** the app is **Jugaar**, its bot is **Jebby** (the pocket with the face). Only what users see changed. The repo, Dart package, Android id `com.banaoexpress.jebkharch`, database file, encryption salts in `lib/services/vault.dart` and the Worker URL keep the old name: changing the id or salts would lock people out of their data.
 
 This file is the single source of truth. Codex reads it directly; Claude reads it through `CLAUDE.md`.
 If a decision changes, update it **here** in the same PR.
@@ -13,7 +15,7 @@ If a decision changes, update it **here** in the same PR.
 - **Event:** hackathon, **Thu 17 Dec 2026 10:00 PM → Sun 20 Dec 2026 10:00 PM (PKT)**. 72 hours.
 - **Goal:** impress the judges with a polished, working demo. Not a store launch.
 - **Users:** university students in Karachi / Pakistan.
-- **Platform:** Android first (Flutter, so iOS is possible later; not in scope).
+- **Platform:** Android first (Flutter, so iOS is possible later; not in scope). **Also a website since 19 Dec**, because a judge asked for an app that works at a URL: `web_app/`, built from the same `lib/` (read `web_app/README.md`).
 
 ## 2. Team and roles
 
@@ -30,14 +32,14 @@ If a decision changes, update it **here** in the same PR.
 2. **Nothing is automated.** The app never creates reminders, categories or expenses by itself. No reading SMS, email, or other apps. Everything is typed in by the user.
    - **Exception, decided 18 Dec: add an expense from chat.** The user can type "Bykea mein 500 mazeed add kar" or "naya kharcha 2000 Turf ka" in the Bot tab. The **app parses this locally in Dart** (`lib/bot/actions.dart`, no LLM), shows a proposal with **Confirm / Cancel**, and writes to SQLite **only after the user taps Confirm**. The LLM never writes anything and must never claim it added or saved something; the Worker guard rejects such replies. Reminders stay read-only from chat (item 9).
 3. **Privacy is priority #1** (changed 18 Dec). SQLite on the phone is the main store and the app works fully without an account. An **optional** account (Supabase) stores one backup that is **encrypted on the phone**, so the team cannot read it. No analytics, no crash reporting that sends data.
-4. **Categories = monthly costs.** A category is `name + monthly cost in PKR` (e.g. Netflix Rs 1,100, Bykea Rs 4,000 estimated). No per-transaction logging in v1.
+4. **Categories = monthly costs.** A category is `name + monthly cost in PKR` (e.g. Netflix Rs 1,100, Bykea Rs 4,000 estimated). **One-time costs, added 18 Dec at the user's request:** something bought today (a movie ticket) is a category with `once = 1`. It counts only in the month of `created_at`, lowers the daily limit, and is never suggested as a cut because it is already spent. Still no past-spending history or charts.
 5. **The bot reads categories from the database**, so the user never re-types their expenses in chat.
 6. **Reminders are user-made**: title + due date/time (e.g. "OS assignment, 20 Dec 11:59 PM"). As the date gets close, a local notification pops up.
-7. **Bot tone:** Gen Z slang, greets and talks in that style.
+7. **Bot tone:** Gen Z slang, greets and talks in that style. Jebby is a friend first: small talk gets small talk, figures only for money questions. Replies are 2 to 4 short sentences (20 to 55 words) in Roman Urdu + English, also when the user writes in English (18 Dec).
 8. **The bot is the hero** (council verdict, 16 Dec). Categories and Reminders exist to feed it. Spend about half the build hours on the bot's prompt, persona and chat UI; the other screens can be plain.
 9. **The bot sees kharcha only, never reminders** (changed 18 Dec; the Reminders tab and its notifications stay). Notifications are fully local: scheduled on-device with fixed text, no LLM call. If the user asks the bot to remind them, it points to the Reminders tab and never claims it set one.
-10. **Honest privacy pitch:** "Your data lives on your phone. Want a backup? Sign up, and it's locked with your password, so even we can't read it. The bot gets only your budget and your recent messages to answer you." Never claim "nothing leaves the phone" or "nobody sees your kharcha": online bot messages go to our Worker and Groq.
-11. **Positioning vs Batwa** (council verdict, 16 Dec). [Batwa](https://play.google.com/store/apps/details?id=com.batwa.app) is an existing Pakistani app that auto-reads bank SMS/PDFs on-device to show past spending. Line: **"Batwa tells you where your money went. JebKharch tells you how to make it last."** We look forward (allowance, fixed costs, deadlines, Rs/day), Batwa looks backward. Privacy is *not* our differentiator (Batwa is on-device too). Never build features that look like Batwa-lite.
+10. **Honest privacy pitch:** "Your data lives on your phone. Want a backup? Sign up, and it's locked with your password, so even we can't read it. The bot gets only your budget and your recent messages to answer you." Never claim "nothing leaves the phone" or "nobody sees your kharcha": online bot messages go to our Worker and OpenAI, which keeps them up to 30 days.
+11. **Positioning vs other money apps** (council verdict, 16 Dec; names no competitor since 19 Dec). Some apps auto-read bank SMS/PDFs to show past spending. Line: **"Other apps tell you where your money went. Jugaar tells you how to make it last."** We look forward (allowance, fixed costs, deadlines, Rs/day), they look backward. Privacy is *not* our differentiator (others are on-device too). Never build a lite spending tracker.
 12. **Code does the math, the LLM only phrases it.** Every rupee figure (totals, free money, daily limit, % of allowance) is computed in Dart and sent in the snapshot. The system prompt forbids the model from calculating or inventing numbers; it may only quote snapshot values. A wrong number on stage ends the pitch.
 
 ## 4. Defaults assumed (not yet confirmed by the humans — confirm or change)
@@ -46,7 +48,7 @@ If a decision changes, update it **here** in the same PR.
 - [ ] One **monthly allowance** number asked on first launch (the bot compares spending to it).
 - [ ] Slang is a **Roman Urdu + English mix** ("bhai Netflix aur Spotify dono? ek chor de, fr fr").
 - [ ] Bot = **real LLM via a tiny proxy** (Cloudflare Worker) + **scripted fallback** replies when offline.
-- [x] Bot sees only: allowance, category names + costs, totals computed from them, and the last 10 chat messages. No reminders, name, email or phone number. The proxy stores nothing. The bot teammate turns on Zero Data Retention in Groq.
+- [x] Bot sees only: allowance, category names + costs, totals computed from them, and the last 10 chat messages. No reminders, name, email or phone number. The proxy stores nothing; OpenAI keeps messages up to 30 days against abuse.
 - [ ] Demo on a **real Android phone**, mirrored to the projector with `scrcpy`.
 - [ ] Hackathon rules allow setup before the start but no feature code. **Check the rules page.** Also check the theme and judging criteria.
 - [ ] **Validate the pitch claim** "students spend mostly cash, JazzCash and money from parents, which bank SMS misses": ask 5 to 10 classmates before saying it on stage.
@@ -66,7 +68,7 @@ If a decision changes, update it **here** in the same PR.
 | Encryption | `cryptography` | Argon2id + AES-GCM for the backup |
 | Charts (nice-to-have) | `fl_chart` | Spending pie on home |
 | Bot proxy | Cloudflare Worker (`worker/`) | Holds the LLM API key as a secret |
-| LLM | **Groq `openai/gpt-oss-120b`** (decided 17 Dec) | Via the Worker; key in Worker secret `GROQ_API_KEY` |
+| LLM | **OpenAI `gpt-6-luna`**, backup `gpt-5.4-mini` (decided 18 Dec) | Via the Worker; key in Worker secret `OPENAI_API_KEY` |
 
 Do not add packages beyond this list without a one-line reason in the PR.
 
@@ -75,6 +77,7 @@ Do not add packages beyond this list without a one-line reason in the PR.
 ```sql
 CREATE TABLE settings   (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- keys: allowance (int PKR), nickname (optional, for greeting), onboarded ('1')
+-- palette (the chosen look, this phone only)
 -- account keys, never backed up: backup_key, backup_seen, backup_recovery, backup_card_hidden, bot_consent
 
 CREATE TABLE categories (
@@ -82,7 +85,8 @@ CREATE TABLE categories (
   name TEXT NOT NULL,
   monthly_cost INTEGER NOT NULL CHECK (monthly_cost >= 0),  -- whole PKR, never double
   emoji TEXT,
-  created_at INTEGER NOT NULL                               -- epoch ms
+  created_at INTEGER NOT NULL,                              -- epoch ms
+  once INTEGER NOT NULL DEFAULT 0                           -- db v4; 1 = counts only in created_at's month
 );
 
 CREATE TABLE reminders (
@@ -112,7 +116,8 @@ Money is always **integer rupees**. Never use `double` for money.
 ### 7.1 Categories
 - List, add, edit, delete. Fields: name, monthly cost (PKR), emoji.
 - Quick-pick chips for common ones: Bykea, Careem, Netflix, Spotify, YouTube Premium, Foodpanda, Mobile package, Canteen, Petrol.
-- Shows monthly total and % of allowance.
+- "Aaj kuch liya? Ek dafa ka kharcha" adds a one-time cost; the form shows the daily limit before → after.
+- Shows this month's total and % of allowance.
 - Onboarding must take about 30 seconds: allowance, then tap preset chips with prefilled typical amounts (editable). This is the answer to "who types all this in?".
 
 ### 7.2 Reminders
@@ -207,10 +212,13 @@ test/
 
 ## 12. UI direction (Codex owns this)
 
-- Gen Z vibe but readable: dark theme default, one bold accent color, rounded cards, big numbers.
-- Bottom nav with 4 tabs: **Home**, **Kharcha** (categories), **Reminders**, **Bot**.
-- Home: greeting bubble, monthly total vs allowance (ring or bar), next 3 reminders, "Ask the bot" button.
-- Emoji over custom icons (fast, fits the tone).
+- The approved design is **The Pocket**: brief and mockups in `docs/design/pocket/`. Colours changed on 18 Dec: the user picks one of four looks (Night denim by default, Clean, Rooh Afza, Pista) with the palette button on Home. Use `context.colors`, never fixed colours. The colours in the old mockups no longer apply.
+- Bottom nav with 4 tabs: **Home**, **Kharcha** (categories), **Reminders**, **Jebby** (the bot).
+- Home: today's limit on a note in the pocket, fixed vs free bar, next deadline (or the biggest cost when over budget), "Jebby se poocho" button. Over budget it becomes "Kya cut karun?" and asks Jebby that question straight away.
+- "Le lun?" (from Home and Jebby): try a price or drop costs and see the new daily limit. Never saves anything.
+- Kharcha: paper slips above a pocket edge. Reminders: date tiles. Tap a row to edit; delete is inside the form.
+- Motion uses `lib/widgets/motion.dart` and Flutter's own tools: short, never blocks a tap, off when the phone asks for reduced motion. The login page alone has a 3-second welcome (a tap skips it) and keeps drifting (18 Dec).
+- Rounded icons in the nav, emoji for costs.
 - Rupee format: `Rs 1,100` (comma thousands, no decimals).
 
 ## 13. Build schedule (PKT)
@@ -229,8 +237,8 @@ test/
 
 ## 14. Demo script (about 3 minutes)
 
-Pitch slide 2, before the demo: name Batwa yourselves. "Batwa tracks bank spending for earners. We coach students through the month." Treat it as proof that Pakistanis install local money apps, not as a threat.
-Prepared answer to "why type it when Batwa reads SMS?": students' money is mostly cash and JazzCash, which bank SMS misses (only if validated, section 4); setup takes 30 seconds and only changes when your subscriptions do.
+Pitch slide 2, before the demo: "Other apps track bank spending for earners. We coach students through the month."
+Prepared answer to "why type it when other apps read bank SMS?": students' money is mostly cash and JazzCash, which bank SMS misses (only if validated, section 4); setup takes 30 seconds and only changes when your subscriptions do.
 
 1. Onboarding: allowance Rs 25,000.
 2. Add Netflix, Spotify, Bykea from quick chips. Home ring fills up.
@@ -242,4 +250,4 @@ Prepared answer to "why type it when Batwa reads SMS?": students' money is mostl
 
 ## 15. Out of scope (do not build)
 
-Any SMS or email reading, including pasting SMS text (that's Batwa's ground; dropped by council 16 Dec), past-spending charts or history (also Batwa's ground), bank/JazzCash/Easypaisa integration, automatic cloud sync, social login, per-transaction expense logs, iOS build, Google Classroom sync, investment advice.
+Any SMS or email reading, including pasting SMS text (that's what spending trackers do; dropped by council 16 Dec), past-spending charts or history (same), bank/JazzCash/Easypaisa integration, automatic cloud sync, social login, spending history (one-time costs count for their month only), iOS build, Google Classroom sync, investment advice.

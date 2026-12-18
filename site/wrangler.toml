@@ -1,0 +1,8 @@
+# The public download page. No code and no secrets, only files.
+# Update: flutter build apk --release --split-per-abi --dart-define-from-file=<bot.json>,
+# copy the three APKs to public/ (names in index.html), then `npx wrangler deploy` here.
+name = "jugaar"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./public"

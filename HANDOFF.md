@@ -2,6 +2,276 @@
 
 Newest entry on top. Every big update lands here (and in the branch's last commit message).
 
+## 19 Dec — FOR CODEX: review `feat/pocket-ui` and finish the PR (Claude)
+
+**PR #19 (`feat/pocket-ui` → `Development-Branch`) is already open, as a draft.** Update that one: GitHub refuses a second PR for the same two branches. At the user's request, Claude pushed everything up to `208e445` there. This handoff is one commit on top, local only: push it first.
+
+The old note in this file, "do not push further UI work before testing", is settled: the user tested on their phone and asked for the push.
+
+### Do this
+
+1. `git push origin feat/pocket-ui:feat/pocket-ui`. Name the target: the local branch tracks `Development-Branch`, so don't use a bare `git push`.
+2. Review the diff against `origin/Development-Branch` with the checklist in `AGENTS.md` section 11. Fix real bugs in small commits. The design is approved by the user: no restyling.
+3. Run `flutter analyze`, `flutter test`, `node --test` in `worker/`, `node --test server.test.js` in `web_app/`, and `flutter build apk --debug`.
+4. Give PR #19 the title and text below and mark it ready for review.
+5. **Stop there. A human merges.** After that merge, open the second PR: `Development-Branch` → `main`. A human merges that too.
+
+### PR title and text
+
+> **Jugaar 1.1.0: new UI, Jebby, web app and download page**
+>
+> - Renames the app to Jugaar and the bot to Jebby (package, Android id and database keep the old name).
+> - New UI: four themes, Unbounded and Onest fonts, animations, welcome on the login page, icons in Reminders.
+> - One-time costs that count for their month only (database version 4), and the "Le lun?" checker.
+> - Jebby answers through OpenAI, with a freer tone and no long dashes.
+> - Web app in `web_app/`, built from the same `lib/`. Download page in `site/`.
+> - Privacy page: "Technical logs" section removed.
+>
+> Web app: https://jugaar-app.jebkharch-bot.workers.dev
+> Download page: https://jugaar.jebkharch-bot.workers.dev
+
+Add the results of your own checks. No AI attribution in commits or the PR.
+
+### Look hardest at
+
+- `lib/db/database.dart`: the upgrade from version 3 to 4, and backups with and without `once`.
+- The totals and daily limit with one-time costs, at the start and end of a month.
+- `worker/src/`: the guard, the prompt, and what is sent to OpenAI (allowance, costs, last 10 messages; never reminders, names or emails).
+- `web_app/server.js`: adds the app token on the server and accepts `/chat` only from its own page. The token must never reach the browser.
+- `web_app/tool/build.mjs`: swaps parts of `lib/` for the browser and stops if a piece it expects is gone. A change in `lib/` can break it.
+
+### Don't
+
+- Deploy anything or rebuild the public APKs. If you change `lib/`, `web_app/`, `site/` or `worker/`, write it here so Claude can redeploy.
+- Change the Android id, the database file name or the encryption salts, or remove Reminders.
+- Commit `worker/.dev.vars`, the bot token or APKs.
+- Rename the repo: the user does that on GitHub after the merges. Then run `git remote set-url origin https://github.com/SyedSameerRizvi/Jugaar.git`.
+
+### State
+
+- Checked on `208e445`: analyze clean, 166/166 Flutter tests, no conflicts with `Development-Branch` or `main`, no keys or app token in the commits.
+- Last run before that commit: 21 Worker tests and 2 `web_app` tests passed.
+- **Not checked:** the web app and APK 1.1.0+2 on a real phone; a real sign-up, backup and restore on the web; the same account on phone and web.
+- Known: the published APKs still show "Technical logs"; a one-time cost added from chat becomes monthly.
+- Feature freeze: Sunday 20 Dec, 4 PM PKT. After that, fixes only.
+
+---
+
+## 19 Dec — Jugaar runs in a browser (Claude)
+
+A judge asked for an app that works at a URL: **https://jugaar-app.jebkharch-bot.workers.dev**
+
+- New folder `web_app/`. It builds from the phone app's `lib/`, so there is one app to maintain. **No file of the phone app, the APKs, or the bot Worker changed.** How it works: `web_app/README.md`.
+- After changing `lib/`, run `node tool/build.mjs` and `wrangler deploy` in `web_app/`, or the website stays old.
+- Passwords give the same keys in both, so one account and backup should work on phone and web.
+- Public pages and the pitch notes no longer name Batwa (user's choice): "Other apps tell you where your money went. Jugaar tells you how to make it last."
+- Wide screens get an animated scene around the app (`web_app/web/page.css`, `page.js`): money falls into a denim footer, Jebby's eyes follow the pointer, a click throws coins. The footer has the builders' LinkedIn links, also on the download page. Phones show only the app, with the names while it loads. Don't set a font size on `html`: Flutter scales the app's text with it.
+- The download page (`site/`) has the same design: the phones stand in a denim pocket with the install steps. `page.js` is the same file in both folders: change both.
+- The privacy page lost its "Technical logs" part at the user's request. The APKs on the download page (1.1.0+2) are older and still show it.
+- Limits: reminders ring only while the page is open; data is lost if the user clears the browser's data without a backup; Jebby answers 20 messages a minute per internet connection, so people on one Wi-Fi share that (after that the offline replies answer).
+- Checked live on desktop, phone size and the iPhone browser engine (WebKit): welcome, setup, reload keeps data, kharcha, AI replies, wrong login. The reminder alert was checked on desktop only. **Not checked:** real phones, and a real sign-up, backup and restore on the web.
+
+---
+
+## 18 Dec, midnight — Version 1.1.0 is on the public page (Claude)
+
+- https://jugaar.jebkharch-bot.workers.dev now has version **1.1.0 (build 2)**: welcome animation, Unbounded/Onest, no waving hands, no long dashes from Jebby. Page fonts and screenshots match.
+- For each new upload, raise the number after `+` in `pubspec.yaml`, or phones may not treat it as an update.
+- After a deploy of `site/`, Cloudflare serves a mix of old and new files for a few minutes. Wait, then check the page before sharing it.
+- Checked: page on desktop and phone size, the three downloads match the builds, the emulator file installs over the old version. Not checked: a real phone.
+
+---
+
+## 18 Dec, night — New fonts, no waving hands (Claude)
+
+Local commit on `feat/pocket-ui`, not pushed.
+
+- Headings and big numbers: **Unbounded**. Everything else: **Onest** (both open licence, files in `assets/fonts/`). The user picked them from rendered options; Baloo and Figtree are gone from the app.
+- Unbounded is very wide: titles use about 3/4 of the old sizes in `lib/theme.dart`. Check 360 dp before making anything bigger.
+- Removed every 👋, and the 📩 on the login form.
+- Jebby no longer uses long dashes: a rule in the prompt, and `tidyReply` in `worker/src/guard.js` turns any that slip through into commas. **Deployed.** Replies saved before this keep theirs.
+
+---
+
+## 18 Dec, night — Welcome animation on the login page (Claude)
+
+Local commit on `feat/pocket-ui`, not pushed.
+
+- `lib/screens/account/welcome_screen.dart`: the loading pocket grows, coins drop in, a note pops out ("Assalam o alaikum, Jugaar"), then the same pocket flies to its place above the login form. 3.2 s; a tap skips it. Coming back to the page in the same run plays only the landing.
+- Faint coins and notes drift behind the form, and the pocket floats. This is the one page with endless motion (user's request); it stops when the page closes and is off with reduced motion.
+- The steps of the form (log in, sign up, reset) now grow into each other. No change to accounts or encryption.
+- Widget tests on this page must use `pump(duration)`, not `pumpAndSettle()`.
+- Checked: 166/166 tests, recorded on the emulator. Not checked: a real phone.
+
+---
+
+## 18 Dec, late night — Live Worker and public download page (Claude)
+
+- The Worker with one-time costs is **deployed** (version `965fb56c`).
+- **Link for the judges: https://jugaar.jebkharch-bot.workers.dev** (files in `site/`, its own Cloudflare Worker named `jugaar`, no secrets). A judge said an APK is fine if it is reachable by a link.
+- It serves three APKs built with `--split-per-abi`: `jugaar.apk` (normal phones), `jugaar-old-phones.apk`, `jugaar-emulator.apk`. They are not in git. How to update: the comment in `site/wrangler.toml`.
+- **From now on always build with `--split-per-abi`.** These have a higher version code, so Android refuses a plain build on top of them.
+- The APKs are signed with the debug key of the PC that built them. Build updates on that same PC, or phones must uninstall first (and lose data that is not backed up).
+- Checked: page on desktop and phone size, all three downloads match the built files, the emulator file installs and opens. Not checked: install on a real phone from the link.
+
+---
+
+## 18 Dec, late night — One-time costs (Claude)
+
+Local commit on `feat/pocket-ui`, not pushed.
+
+- Kharcha has "Aaj kuch liya? Ek dafa ka kharcha" (and a "Har mahine / Sirf ek dafa" choice in the form). The slip shows the daily limit before → after.
+- A one-time cost counts only in the month it was added, then leaves the totals by itself. The row stays in the database and the backup.
+- "Chora to", "Le lun?", "Kya cut karun?" and Jebby never suggest dropping one. Wording changed from "fixed" to "kharcha" where totals now include both.
+- **Database is version 4** (`categories.once`); the upgrade from version 3 is tested. An older app build that restores a newer backup would count one-time costs as monthly: update every phone.
+- Worker changed too (`one_time` in the guard and prompt), deployed later that night.
+- Left: adding a one-time cost from chat ("naya kharcha ... add kar" still makes a monthly one).
+
+---
+
+## 18 Dec, late night — Smoother forms, flying slips, two reminder fixes (Claude)
+
+Local commit on `feat/pocket-ui`, not pushed. App only; the Worker did not change.
+
+- Tapping a cost in Kharcha: its slip flies into the form and back (`CostSlip` + `Hero`). `HeroMode` in `shell.dart` keeps hidden tabs out of it.
+- The cost form shows the slip live while typing, with what the cost does to the daily limit.
+- Pushed pages (both forms, "Le lun?") glide in with `PageReveal`, 0.4 s in all. Labels above fields are shared: `lib/widgets/labeled_field.dart`.
+- **Fixed:** moving a reminder's date to today could keep "1 day before", which had passed, so it never notified. Tested.
+- **Fixed:** on a first save, slow permission screens could make scheduling fail with "Save nahi hua" although the reminder was saved; saving again made a copy. The time is now worked out after the permissions. Not covered by a test: **try it on a fresh install with the 1-minute demo reminder.**
+- Checked: analyze clean, 159/159 tests, release build on the emulator. Frame rate on a real phone not measured.
+
+---
+
+## 18 Dec, late night — Jebby moves to OpenAI (live), "Le lun?" checker (Claude)
+
+**Decided by the user:** OpenAI instead of Groq ($5 credit), because the Groq plan allowed 100 replies a day. Local commit on `feat/pocket-ui`, not pushed. **The Worker is deployed.**
+
+**Bot (`worker/`)**
+- Model `gpt-6-luna`, backup `gpt-5.4-mini` when the first is slow (2.2 s), fails, or the guard rejects its reply. Both in `wrangler.toml`. Secret: `OPENAI_API_KEY`, also needed in `worker/.dev.vars`. `GROQ_API_KEY` is no longer used.
+- `qa/run.mjs` now runs the real Worker code, so guard and retry are tested too. A full run costs about 1 cent. Last run on the deployed code: 48/51; the misses were replies without slang. Live: 48/48 answered, median 1.4 s, slowest 3.9 s.
+- Costs like Bykea, petrol, fees are marked `essential` in code (`ESSENTIAL` in `src/prompt.js`), so the model no longer guesses.
+- Old app builds still say "Groq" in their privacy text: install the new APK on every phone.
+
+**Privacy:** the policy and the permission question name OpenAI and its 30-day log. Anyone who said yes to Groq is asked again (`BotConsent._company`); a no stays a no. OpenAI has no zero-retention by default.
+
+**App**
+- **"Le lun?"** (`lib/screens/home/check_screen.dart`), from Home and Jebby: type a price or tap costs to drop, and the pocket shows the new daily limit. Nothing is saved. All maths in `BotSnapshot.tryOut`, tested. "Jebby se poocho" sends the result as a question.
+- Coins fly out of or into the pocket when free money changes.
+- Reminders: 7-day strip (tap a day to add), swipe right to mark done (the round button stays).
+- Jebby: tappable questions above the text field.
+- Reminder form: a label above each field, icons instead of emoji (Reminders only, asked by the user). A new reminder due today starts with a lead time that has not passed yet, otherwise it would never notify.
+- Checked: analyze clean, 155/155 app tests, 19/19 Worker tests, renders in 3 of the 4 looks, release build installed on the emulator. Not on a real phone.
+
+---
+
+## 18 Dec, night — Four themes the user can switch between (Claude)
+
+**Decided by the user:** the marigold look is out; the app ships with four looks and the user picks one. Local commit on `feat/pocket-ui`, not pushed.
+
+- Night denim (default), Clean, Rooh Afza, Pista: `palettes` in `lib/theme.dart`. Read colours with `context.colors`, never fixed ones, so a change fades through the app. `PocketColors` is gone.
+- Picker: the palette button on Home (`lib/widgets/palette_button.dart`). Saved as `palette` in `settings` on the phone only: not in the backup, and back to the default after log out.
+- The app icon and the system splash use the default colours. Android can't change them with the choice.
+- `test/palette_test.dart` checks that text is readable (4.5:1) in every look, at 360 dp with 2x text, and that the choice is remembered. Adding a look: add it to `palettes`; the test covers it.
+- Checked: analyze clean, 146/146 tests, release build on the emulator.
+
+---
+
+## 18 Dec, night — Jugaar + Jebby, denim theme, more motion, freer bot (Claude)
+
+**Decided by the user:** the app is now **Jugaar**, the bot is **Jebby**; the dark mint theme is out. Committed on `feat/pocket-ui`, **not pushed**.
+
+### Done
+- **Names:** only what users see. Package id, database file, encryption salts and Worker URL keep "jebkharch" (changing them would lock people out of their data).
+- **"Kya cut karun?" on Home now asks Jebby** and shows the answer, after the AI consent question if it was never answered (`askProvider` in `lib/screens/shell.dart`).
+- **Theme:** marigold ground, denim pocket with orange stitching and copper rivets, a green banknote, costs in the colours of Pakistani notes. All in `PocketColors`. The app is light now.
+- **Motion:** coins drop into the pocket while loading (from app start); tabs glide in from the side you came from; costs fly up out of the pocket; date tiles flip; the done check pops; nav icons pop and the bell rings; bubbles pop up and Jebby's words appear one by one; setup and login have the pocket, which shuts its eyes while a password is typed. Reduced motion still skips all of it.
+- **Bot (`worker/`, for the bot teammate):** the prompt is rewritten and shorter. Jebby chats back on small talk without figures, reacts first, does not repeat itself, 20 to 55 words, always Roman Urdu + English. The number, reminder, expense and investing rules are unchanged. The guard allows 500 characters, drops bold marks instead of rejecting the reply, and also catches English claims like "reminder is set". The QA script runs the real guard.
+
+### Checked
+- `flutter analyze` clean, `flutter test` 140/140, Worker tests 17/17. Release x64 build runs on the emulator.
+
+### Left
+- **Groq allows only 100 replies a day on the current plan** (checked 18 Dec: `limit 100, used 100`), shared by everyone and by `worker/qa/run.mjs` (48 prompts). When it runs out, Jebby falls back to the offline replies. Claude's QA runs used it up on 18 Dec. **Move Groq to a paid tier before the demo, and do not run the full QA on demo day.**
+- The new prompt has not had a full QA run because of that limit. Check this file's git log or ask before assuming it is live.
+- Privacy and Account pages have the new colours but no new layout. No real-phone test yet.
+
+---
+
+## 18 Dec, night — Pocket UI: animations and the Kharcha/Reminders redesign (Claude)
+
+**Branch:** `feat/pocket-ui`, committed locally, **not pushed**. The user tests first; PR #19 stays a draft until then. The user asked Claude for this directly. UI only: no change to data, money maths, consent, privacy text, Worker, Supabase, prompt, parser or when notifications are scheduled.
+
+### Done
+- `lib/widgets/motion.dart` (new, no packages): `TabReveal` + `Rise` (content glides in when a tab opens), `Pressable` (shrinks under a finger), `AnimatedRows` (rows slide open/closed on add, delete, done), `WaitingDots`.
+- Pocket: blinks, squishes on tap, shakes once when the budget breaks, a moth flies out once, the note slides up and numbers count up.
+- Home: two-part budget bar, staggered entrance. Kharcha: paper slips, biggest first, with "Chora to Rs N/day", above a fixed pocket edge. Reminders: what is due first, date tiles, a check that draws itself.
+- Bot: hopping dots instead of the spinner, panel header, entrance for the newest message and cards.
+- **Delete moved into the edit form** for costs and reminders, same confirm dialog. Tap a row to edit.
+- Pocket app icon, dark splash, white notification icon (`ic_notification`, protected by `res/raw/keep.xml`).
+- Reduced motion shows the final state at once. Nothing loops forever except the waiting dots.
+
+### Checked
+- `flutter analyze` clean, `flutter test` 138/138, including 360 dp with 2x text, reduced motion, 30 costs and list changes in the middle of an animation (`test/motion_test.dart`).
+- Release x64 build updated on the emulator: Home, Kharcha, Bot and the app icon seen there. Reminders with data, over budget and mid-animation frames seen only as test renders with made-up data.
+
+### Left
+- Not tested: a real notification with the new icon (it is in the release APK), the splash, smoothness on a real phone.
+- Onboarding, login, account, recovery and privacy screens only have the new colours and fonts.
+- Old `pocket_avatar.dart` and `budget_summary.dart` are not used by any screen.
+- The Dribbble reference the user sent (DailyMe) could not be opened; the motion follows the user's description and the approved brief.
+
+### Test on a phone
+Switch tabs, poke the pocket, add and delete a cost, tick and untick a reminder, go over budget with `naya kharcha 20000 Trip ka add kar`, then open Home. Set the hidden 1-minute reminder and check its icon.
+
+---
+
+## 18 Dec — FOR CLAUDE: Pocket UI partly implemented; test before any further push (Codex)
+
+**User direction:** stop implementation and update this handoff only. The user will speak to Claude directly. **Do not push further UI work before testing.** This entry is a progress handoff, not a claim that the UI is finished or ready to merge.
+
+**Branch:** `feat/pocket-ui`, based on `origin/Development-Branch`, currently `6f80cda`. The first stage was already pushed and opened as **draft [PR #19](https://github.com/SyedSameerRizvi/JebKharch/pull/19)** before the user gave the stop/no-push instruction. Nothing was merged. This handoff update is left local and uncommitted.
+
+### Implemented
+- Read `docs/design/pocket/CODEX_PROMPT.md` and opened all five reference PNGs. The supplied design files and Claude's original handoff were preserved and committed first (`3a32a93`).
+- Shared Pocket palette and component themes in `lib/theme.dart`; bundled Baloo Bhaijaan 2 and Figtree variable fonts plus OFL licenses under `assets/fonts/`, declared in `pubspec.yaml`. No runtime font downloads or new packages.
+- Rounded Material navigation icons; `NavigationBar` and `IndexedStack` remain.
+- `lib/widgets/pocket.dart`: shared painter using the reference pocket paths, mood helper, face/color transitions, integer rupee counter, banknote gauge, reduced-motion handling and painter repaint boundary.
+- Home: short number-free greeting (new `homeGreeting`, original chat greeting unchanged), daily-limit note, budget bar, waiting/empty/over-budget content, next deadline or biggest-cost row, Bot shortcut, existing backup card and title long-press demo switch. Home holds its last shown snapshot while hidden so changes can animate when reopened.
+- Bot: live pocket/amount header, mint user bubbles, banknote Confirm/Cancel card, local comparison tiles using existing snapshot figures. The comparison match shares the existing fallback category matching through `matchingCost`; tiles are held only in screen state and removed on the next send or a changed budget.
+- Calendar-day display helper and date tile in `lib/widgets/date_tile.dart` (the Reminders redesign has not yet used it).
+- Existing providers, database, accounts, encryption, notification scheduling, Worker, prompt and expense parser were not changed. Consent and privacy copy remain unchanged.
+
+### Checks actually completed
+- Before UI edits: `flutter analyze --no-pub` clean; `flutter test --no-pub --concurrency=1` **125/125 passed**.
+- After edits: latest `flutter analyze --no-pub` **clean**.
+- Targeted run: new display-helper tests (4), chat regression tests (26), and theme smoke test (1) passed. Three Home assertions initially failed because the taller layout required scrolling; the screen was width-constrained and the tests now scroll before asserting/tapping.
+- Rerun of `test/shell_test.dart`: **8/8 passed**, including Home at 360 dp/2x text. Existing expectations were adjusted for the approved labels and fixed/free presentation; behavioral assertions remain.
+- **No full-suite rerun after the UI changes. No new debug/release APK built. No screenshots of the implementation or visual sign-off.** Font weight/clipping has not been checked on a device.
+- `flutter devices` initially found only desktop/web targets, no real phone. Issued `flutter emulators --launch Medium_Phone_API_37.0` successfully, but did not verify boot completion or run the changed app. Check its current state before starting another emulator.
+
+### Incomplete / inspect next
+1. Compare actual Home and Bot against the PNGs on Android before calling this working. Check note amount clearance above the lip (especially 2x text and large amounts), header readability, hidden-tab replay and interruptible animation. Waiting currently still uses the existing spinner; moving dots are not implemented. The moth and one-shot shake are not implemented. The unused old `pocket_avatar.dart` and `budget_summary.dart` files remain.
+2. Verify comparison tiles disappear after clearing chat, budget edits and new sends, and only appear for a completed keep/drop question. Add the specified integration test: Confirm updates Bot limit, then Home when opened. Test last-day, reduced-motion and all four Home states explicitly; coverage is not yet complete.
+3. Kharcha slips/list/bottom pocket edge and moving delete into the edit form: **not implemented**. Reminders redesign and forms: **not implemented**.
+4. Onboarding/live previews and login mascot: **not implemented**. Account/recovery/privacy screens only inherit the shared theme; no dedicated layout pass yet.
+5. App icon, splash, notification silhouette and keep.xml: **not implemented**. No release notification check, stage-moment run or profile performance check.
+6. Read the remaining reference HTML values and finish the brief's accessibility/motion checks. `AGENTS.md` section 12 has **not yet been updated**. No second PR has been opened.
+
+### Suggested local validation (no deployment required)
+Run `flutter analyze --no-pub`, then `flutter test --no-pub --concurrency=1` and debug/release builds. Run locally on the emulator/phone with made-up data: allowance Rs 25,000, Netflix/Spotify/Bykea; type `naya kharcha 20000 Trip ka add kar`, Confirm, then open Home. Check no-allowance, no-costs, over-budget, 2x text and reduced motion, then test the hidden one-minute reminder. Do not alter the parser to accept the shorter mockup phrase. Do not deploy the Worker or touch Supabase as part of this UI work.
+
+---
+
+## 18 Dec, night — FOR CODEX: build "The Pocket" UI (Claude)
+
+- **Decided by the user:** the app's design is **The Pocket**. Today's limit leads on Home as a banknote in the pocket mascot.
+- **Codex builds it** on `feat/pocket-ui`, from `origin/Development-Branch`. The full brief is `docs/design/pocket/CODEX_PROMPT.md`; the approved mockups (PNG + HTML) are beside it.
+- No app code has changed yet. UI only: no change to data, money maths, privacy, the Worker or Supabase.
+- Nav icons replace the nav emoji. Update `AGENTS.md` section 12 in that PR.
+- **Bug found, not fixed (bot teammate):** "naya kharcha 2000 Turf ka" shows no confirm card, although `AGENTS.md` 3.2 and `worker/src/prompt.js` both give that wording. `parseExpenseAction` needs an add word: "naya kharcha 2000 Turf ka add kar" works. Use that on stage.
+
+---
+
 ## 18 Dec, night — FOR CODEX: review and push `feat/bot-live` (Claude)
 
 **Review `git diff origin/Development-Branch...HEAD`. If it is fine, push `feat/bot-live` and open ONE PR to `Development-Branch`. A human merges.** The entry below has the details of the live server and the APK.

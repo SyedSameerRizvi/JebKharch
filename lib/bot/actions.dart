@@ -44,8 +44,9 @@ class NewCategory extends ExpenseAction {
 }
 
 /// The result line after a confirmed save, numbers from a fresh snapshot.
-String doneLine(String name, int cost, BotSnapshot s) {
-  final head = 'Done ✅ $name ab ${formatRs(cost)}/month.';
+String doneLine(String name, int cost, BotSnapshot s, {bool once = false}) {
+  final head =
+      'Done ✅ $name ab ${formatRs(cost)}${once ? '' : '/month'}.';
   if (s.allowance <= 0) return '$head Total ab ${formatRs(s.total)}.';
   if (s.overBy > 0) {
     return '$head Total ${formatRs(s.total)}, allowance se '

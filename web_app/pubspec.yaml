@@ -1,0 +1,45 @@
+name: jugaar_web
+description: Jugaar in a browser. The screens come from ../lib, see README.md.
+publish_to: 'none'
+version: 1.1.0+2
+
+environment:
+  sdk: ^3.14.3
+
+# Same packages as ../pubspec.yaml, minus notifications, plus SQLite for browsers.
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  sqflite: ^2.4.7
+  sqflite_common_ffi_web: ^1.3.2
+  flutter_riverpod: ^3.5.0
+  http: ^1.7.0
+  supabase_flutter: ^2.18.5
+  cryptography: ^2.9.0
+
+flutter:
+  uses-material-design: true
+  fonts:
+    # Common emojis in colour. Flutter downloads any others when needed.
+    - family: JugaarEmoji
+      fonts:
+        - asset: fonts/JugaarEmoji.ttf
+    - family: Unbounded
+      fonts:
+        - asset: assets/fonts/Unbounded.ttf
+          weight: 800
+    - family: Onest
+      fonts:
+        - asset: assets/fonts/Onest.ttf
+          weight: 400
+        - asset: assets/fonts/Onest.ttf
+          weight: 500
+        - asset: assets/fonts/Onest.ttf
+          weight: 600
+        - asset: assets/fonts/Onest.ttf
+          weight: 700
+
+
+
+

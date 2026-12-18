@@ -4,6 +4,26 @@ import 'snapshot.dart';
 final _reminderAsk = RegExp(r'yaad|remind|alarm|notif');
 final _deadlineAsk = RegExp(r'deadline|\bdue\b|assignment');
 
+/// Shared category match for the offline answer and local comparison tiles.
+Category? matchingCost(BotSnapshot s, String message) {
+  final m = message.toLowerCase();
+  return s.categories.where((c) {
+    final word = c.name.trim().toLowerCase().split(' ').first;
+    return word.isNotEmpty && m.contains(word);
+  }).firstOrNull;
+}
+
+Category? comparisonCost(BotSnapshot s, String message) =>
+    RegExp(
+      r'\b(rakh\w*|chor\w*|chhor\w*|drop|keep|cut|cancel)\b',
+      caseSensitive: false,
+    ).hasMatch(message)
+    ? switch (matchingCost(s, message)) {
+        Category(once: true) => null, // already spent
+        final c => c,
+      }
+    : null;
+
 /// Offline / error / timeout reply (AGENTS.md 7.3). Scripted, local, and
 /// built only from snapshot numbers, so airplane mode still gives real advice.
 String fallbackReply(BotSnapshot s, String message) {
@@ -25,12 +45,19 @@ String fallbackReply(BotSnapshot s, String message) {
   }
 
   final parts = <String>[];
-  final hit = s.categories.where((c) {
-    final word = c.name.trim().toLowerCase().split(' ').first;
-    return word.isNotEmpty && m.contains(word); // '' would match everything
-  }).firstOrNull;
+  final hit = matchingCost(s, message);
 
-  if (hit != null) {
+  final top = s.monthly.firstOrNull;
+  if (hit != null && hit.once) {
+    parts.add('${hit.name} pe ${formatRs(hit.monthlyCost)} lag chuke, wo to gaye.');
+    if (s.allowance > 0) {
+      parts.add(
+        s.overBy > 0
+            ? 'Ab allowance se ${formatRs(s.overBy)} upar hai, lock in fr.'
+            : 'Ab month-end tak ${formatRs(s.dailyLimit)}/day max, lock in 🔒',
+      );
+    }
+  } else if (hit != null) {
     final pct = s.pctOf(hit.monthlyCost);
     parts.add(
       '${hit.name} pe ${formatRs(hit.monthlyCost)}/month ja raha hai'
@@ -38,8 +65,12 @@ String fallbackReply(BotSnapshot s, String message) {
     );
     if (s.allowance > 0) {
       parts.add(
-        'Chor de to month-end tak ${formatRs(s.dailyIfDropped(hit))}/day milega, '
-        'warna ${formatRs(s.dailyLimit)}/day. Soch le 👀',
+        s.dailyIfDropped(hit) == 0
+            ? 'Isay chor ke bhi budget cooked hai 💀 Ek aur kharcha bhi dekhna '
+                  'paray ga, fr.'
+            : 'Chor de to month-end tak ${formatRs(s.dailyIfDropped(hit))}/day milega, '
+                  '${s.dailyLimit > 0 ? 'warna ${formatRs(s.dailyLimit)}/day' : 'abhi to roz ka kuch nahi bachta'}. '
+                  'Soch le, fr 👀',
       );
     }
   } else if (s.categories.isEmpty) {
@@ -48,14 +79,24 @@ String fallbackReply(BotSnapshot s, String message) {
       'hai, yani ${formatRs(s.dailyLimit)}/day till month-end.',
     );
   } else {
-    final top = s.categories.first;
-    parts.add('Fixed kharchay total ${formatRs(s.total)}, sab se bara ${top.name} (${formatRs(top.monthlyCost)}).');
+    parts.add(
+      'Is mahine ka kharcha ${formatRs(s.total)}, sab se bara ${s.categories.first.name} (${formatRs(s.categories.first.monthlyCost)}).',
+    );
     if (s.allowance == 0) {
-      parts.add('Apna monthly allowance set kar de, phir daily limit bataunga.');
+      parts.add(
+        'Apna monthly allowance set kar de, phir daily limit bataunga.',
+      );
     } else if (s.overBy > 0) {
-      parts.add('Bhai tu allowance se ${formatRs(s.overBy)} upar hai 💀 Kuch cut karna paray ga, ${top.name} se shuru kar.');
+      parts.add(
+        'Bhai tu allowance se ${formatRs(s.overBy)} upar hai, budget cooked hai 💀 '
+        '${top == null ? 'Ab month-end tak naya kuch nahi.' : '${top.name} se cutting shuru kar, sab se zyada asar wahin hai.'}'
+        '${top != null && s.dailyIfDropped(top) > 0 ? ' Wo chora to ${formatRs(s.dailyIfDropped(top))}/day milega.' : ''} Lock in, fr.',
+      );
     } else {
-      parts.add('Bacha ${formatRs(s.free)}, yani ${formatRs(s.dailyLimit)}/day max till month-end. Lock in 🔒');
+      parts.add(
+        'Bacha ${formatRs(s.free)}, yani ${formatRs(s.dailyLimit)}/day max till month-end. '
+        'Is mein reh liya to month lowkey set hai, no cap. Lock in 🔒',
+      );
     }
   }
   return parts.join(' ');

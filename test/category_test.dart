@@ -1,11 +1,18 @@
+import 'package:jebkharch/bot/fallback.dart';
+import 'package:jebkharch/bot/snapshot.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jebkharch/models/category.dart';
 import 'package:jebkharch/models/presets.dart';
 
 void main() {
   final t0 = DateTime(2026, 12, 1, 9);
-  Category c(String name, int cost, {int? id}) =>
-      Category(id: id, name: name, monthlyCost: cost, emoji: '🎬', createdAt: t0);
+  Category c(String name, int cost, {int? id}) => Category(
+    id: id,
+    name: name,
+    monthlyCost: cost,
+    emoji: '🎬',
+    createdAt: t0,
+  );
 
   test('monthlyTotal', () {
     expect(monthlyTotal([]), 0);
@@ -52,8 +59,10 @@ void main() {
     final m = a.toMap();
     expect(m['monthly_cost'], 1100);
     final b = Category.fromMap(m);
-    expect([b.id, b.name, b.monthlyCost, b.emoji, b.createdAt],
-        [7, 'Netflix', 1100, '🎬', t0]);
+    expect(
+      [b.id, b.name, b.monthlyCost, b.emoji, b.createdAt],
+      [7, 'Netflix', 1100, '🎬', t0],
+    );
     expect(c('x', 1).toMap().containsKey('id'), isFalse);
   });
 
@@ -85,5 +94,64 @@ void main() {
     expect(validateAllowance('1'), isNull);
     expect(validateAllowance(' 25000 '), isNull);
     expect(validateAllowance('1000000'), isNull);
+  });
+
+  test('a one-time cost counts only in its own month and is never a cut', () {
+    final all = [
+      c('Petrol', 5000),
+      Category(
+        name: 'Movie ticket',
+        monthlyCost: 9000,
+        once: true,
+        createdAt: DateTime(2026, 12, 18),
+      ),
+    ];
+    final dec = buildSnapshot(
+      allowance: 25000,
+      categories: all,
+      now: DateTime(2026, 12, 18),
+    );
+    expect((dec.total, dec.free, dec.dailyLimit), (14000, 11000, 785));
+    expect(dec.monthly.map((c) => c.name), ['Petrol']);
+    final ticket = (dec.toJson()['categories'] as List).first as Map;
+    expect(ticket['one_time'], true);
+    expect(ticket.containsKey('daily_limit_if_dropped'), false);
+    final lastDay = buildSnapshot(
+      allowance: 25000,
+      categories: all,
+      now: DateTime(2026, 12, 31, 23, 59),
+    );
+    expect((lastDay.total, lastDay.dailyLimit), (14000, 11000));
+    final newMonth = buildSnapshot(
+      allowance: 25000,
+      categories: all,
+      now: DateTime(2027, 1, 1),
+    );
+    expect(
+      (newMonth.total, newMonth.daysLeft, newMonth.dailyLimit),
+      (5000, 31, 645),
+    );
+    expect(comparisonCost(dec, 'movie chor dun?'), null);
+    expect(fallbackReply(dec, 'movie?'), contains('lag chuke'));
+    for (final now in [DateTime(2027, 1, 1), DateTime(2027, 12, 18)]) {
+      final s = buildSnapshot(allowance: 25000, categories: all, now: now);
+      expect(s.total, 5000);
+    }
+    expect(Category.fromMap(all[1].copyWith(id: 1).toMap()).once, true);
+    expect(
+      Category.fromMap(all[0].copyWith(id: 1).toMap()..remove('once')).once,
+      false,
+    );
+  });
+
+  test('over budget from one-time costs alone never crashes', () {
+    final s = buildSnapshot(
+      allowance: 1000,
+      categories: [
+        Category(name: 'Trip', monthlyCost: 5000, once: true, createdAt: t0),
+      ],
+      now: t0,
+    );
+    expect(fallbackReply(s, 'kya cut karun'), contains('Rs 4,000'));
   });
 }

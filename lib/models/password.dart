@@ -22,7 +22,7 @@ const _lookalikes = {
 
 final _common = RegExp(
   'password|qwerty|asdfgh|letmein|iloveyou|welcome|admin|abcd'
-  '|jebkharch|pakistan|karachi|lahore|islamabad',
+  '|jebkharch|jugaar|pakistan|karachi|lahore|islamabad',
 );
 final _sequence = RegExp(r'1234|4321|(.)\1{3}');
 

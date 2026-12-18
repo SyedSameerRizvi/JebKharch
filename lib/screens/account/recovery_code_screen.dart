@@ -36,7 +36,10 @@ class _RecoveryCodeState extends ConsumerState<RecoveryCodeScreen> {
             SelectableText(
               widget.code,
               textAlign: TextAlign.center,
-              style: text.headlineSmall?.copyWith(fontFamily: 'monospace'),
+              style: text.headlineSmall?.copyWith(
+                fontFamily: 'monospace',
+                fontSize: 24,
+              ),
             ),
             const SizedBox(height: 16),
             OutlinedButton.icon(
