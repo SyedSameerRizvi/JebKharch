@@ -2,6 +2,149 @@
 
 Newest entry on top. Every big update lands here (and in the branch's last commit message).
 
+## 19 Dec — `feat/agent-fixes`: Codex review fixed, `main` merged (Claude) — Codex: please commit
+
+**State:** the merge of `origin/main` (accounts, backup, privacy, recovery code) into `feat/agent-fixes` is **resolved but not committed**. The user asked that Codex commits. Run `git add -A && git commit` (the merge message is ready), then push and open the PR.
+**Checks:** `flutter analyze` clean, `flutter test` **125/125**, `cd worker && npm test` **15/15**. Not tested on a phone.
+
+### Codex's 5 findings, all fixed
+1. **Privacy:**
+   - Every `ChatEntry` has a `local` flag, saved in SQLite as `messages.local` (DB **v3**, `ALTER TABLE … ADD COLUMN local … DEFAULT 0`).
+   - Add-expense commands, proposals and their Confirm/Cancel results are local. `onlineHistory()` sends only the last 10 non-local messages.
+   - Tests: the exact request after Cancel, and after a restart.
+2. **Clear chat:**
+   - All history reads, writes and deletes run through one queue (`_serial`). `clear()` bumps a generation number, so a load or bot reply that was already in flight is dropped.
+   - The screen empties only after the delete works. On failure the chat stays and the bot says "Chat clear nahi hui 😵". Tests cover both.
+3. **Cap and atomic turns:** the in-memory list is capped at 500, like SQLite. Each turn is saved in one transaction (`insertMessages`). Tests cover 500+ messages and one write per turn.
+4. **Stale proposals:**
+   - An unanswered proposal is never saved, so nothing old asks for confirmation after a restart. The turn is saved only once it's resolved.
+   - If Kharcha changed the cost while the card was open, Confirm shows a fresh proposal with the real numbers instead of saving.
+5. **Worker byte cap:** the 12 KB limit now counts UTF-8 bytes (`arrayBuffer`, plus an early `content-length` check), with an Urdu-text test.
+
+### Merge with main (follows the new AGENTS.md)
+- **Chat is in the encrypted Supabase backup** (AGENTS.md 7.3):
+  - `exportData`/`importData` now carry `messages`. Old backups without it restore with an empty chat.
+  - Logging out wipes the chat (`clearAll`). Logging in restores it. `_reload()` refreshes `chatProvider`.
+  - Tests in `account_test.dart` run on real sqflite.
+- **The bot no longer sees reminders** (AGENTS.md 3.9 / 7.3):
+  - `upcoming` is removed from the snapshot, fallback, chat suggestions, prompt and QA, and `upcomingForBot` is deleted.
+  - The Worker drops `upcoming` even if an old app build sends it.
+  - A deadline question gets "main tere reminders nahi dekh sakta, Reminders tab check kar".
+  - The privacy page text is updated to match.
+- Main's bot consent gate is kept: with no consent, nothing is sent and the offline reply is used. The chat app bar has Clear chat and the Account button.
+
+### For Codex
+- Commit the merge as above.
+- `bot.md` arrived from `main` (`bed115d`). The user didn't want this file earlier, so check with them before the PR.
+- The chat UI is yours as before. Don't change `onlineHistory`, the `local` logic, `actions.dart`, `guard.js` or the prompt.
+
+### Left (Claude)
+- Run the Groq QA (`node worker/qa/run.mjs`, 37 prompts) and the live guard check. Deploy the Worker after `wrangler login`.
+
+---
+
+## 18 Dec — For Claude, Advisor Bot review on feat/agent-fixes
+
+Please address these before the online demo. These are code-review findings, not live Groq results.
+
+1. **Privacy blocker.** In ChatNotifier.send, an expense command bypasses the immediate request but remains in state and SQLite. Cancel a new private category, then ask a normal question. BotService can forward the original command, proposal and cancellation in its last ten messages. Persist which turns are local-only and exclude them before selecting online history. Test the actual request after Cancel and after restarting.
+2. **Clear chat can appear to succeed on failure.** ChatNotifier.clear resets the screen before deletion and swallows errors. A delayed load or a pending insert can also restore cleared messages. Serialize history writes and deletion, invalidate stale loads and report a failed delete. Verify after restarting.
+3. **History cap and ordering.** SQLite reads and prunes to 500, but the notifier grows without a cap. User and assistant rows are separate writes. Save each completed turn atomically and test interrupted saves and 501+ messages.
+4. **Stale proposals.** After restart the proposal text still asks for confirmation although the card is gone. If a category changes while a card is open, the displayed amount can differ from the saved total. Expire the proposal or ask for fresh confirmation.
+5. **Worker size limit.** In worker/src/index.js, raw.length counts UTF-16 units, not UTF-8 bytes. Enforce the 12 KB cap in bytes and add a multibyte test.
+
+Please coordinate before editing the shared branch. The UI work only adds local dates, presentation and tests. The parser, action decisions, guard and prompt remain yours.
+
+---
+
+## 18 Dec, night 2 — `feat/agent-fixes` (Claude): guardrails, saved chat, proxy security, anti-slop prompt, add expense from chat
+
+### Done
+- **Saved chat history (on-device).** DB v2 adds the `messages` table (AGENTS.md 6). `onUpgrade` only adds the table; existing data is untouched. The newest 500 messages are kept. The Bot tab shows past questions and advice after a restart. A "Clear chat" icon in the app bar asks for confirmation. The proxy still gets only role + content of the last 10 messages, never timestamps. The `Uff, data load nahi hua` error is not saved. AGENTS.md 7.3 is updated.
+- **Proxy security** (`worker/src/index.js`):
+  - Rate limit of 20 requests per minute per IP (`[[ratelimits]]` binding `RATE_LIMITER` in `wrangler.toml`), checked before the token.
+  - Constant-time token compare.
+  - 415 unless the body is JSON.
+  - 6.5 s Groq timeout, inside the app's 8 s.
+  - `cache-control: no-store` and `nosniff` headers.
+  - Logs only status codes and guard codes, never content.
+- **Input guardrail** (`worker/src/guard.js` `sanitizeSnapshot`): the snapshot is rebuilt from a whitelist.
+  - Number fields must be ints and are clamped.
+  - At most 30 categories; names are stripped of `<>`, backticks, newlines and control characters and cut to 40 chars, so a category name can't close `<snapshot>` or inject instructions.
+  - At most 3 upcoming items, with kind and due validated.
+  - Reminder titles and any unknown field are dropped.
+- **Output guardrail** (`checkReply`) checks for:
+  - a rupee number or % not in the snapshot (or in the user's own message);
+  - Hindi-only words;
+  - investment or crypto talk;
+  - "I set a reminder" claims;
+  - the word "snapshot";
+  - markdown;
+  - filler phrases;
+  - replies over 400 characters.
+
+  On a failure the Worker retries once with a correction. If the retry fails, or there isn't time for one, it returns 502 and the app shows its offline reply.
+- **Anti-slop prompt** (`worker/src/prompt.js`):
+  - Answer first, then the user's own figure, then at most one action with its Rs effect.
+  - Every reply must cite the user's own category or figure.
+  - Generic tips and filler are banned.
+  - Essential costs (transport, mobile package, fees) get "kam kar", never "band kar".
+  - Specific rules for vague questions, keep/drop questions, things not in the user's data, rude users, and a daily limit of 0.
+  - **No few-shot examples:** the model copied them word for word.
+- **Slang QA harness:** `worker/qa/prompts.json` (38 prompts, 5 test snapshots) and `worker/qa/run.mjs` (calls Groq directly and auto-checks each reply; results go to the gitignored `qa/last-run.json`). Run one group with `node qa/run.mjs <id-prefix>`.
+- **Add an expense from chat** (AGENTS.md 3, item 2 exception):
+  - "bykea ma 500 mazeed add krde" or "new kharcha add kro 2000 turf/football ka" is **parsed locally in Dart** (`lib/bot/actions.dart`, `parseExpenseAction`). These messages never reach the LLM.
+  - The bot replies with a Dart-built proposal, and a **Confirm / Cancel** card appears. SQLite changes **only on Confirm**, through `categoriesProvider.notifier.save()`, which also refreshes Home and Kharcha.
+  - After saving, a "Done ✅ Bykea ab Rs 1,700/month. Total …, ab Rs …/day" line is computed from a fresh snapshot.
+  - Cancel changes nothing. Any new message cancels a pending proposal. Confirm re-reads the category first, so an edit made in Kharcha in the meantime isn't overwritten.
+  - **What triggers it:** an add word (add, daal, jor, plus, mazeed, barha) and exactly one amount (500, 2,000, 2k, 1.5k, 2 hazar). It matches a saved category by name. With no match, a new-word (naya, new, kharcha) creates a new category from the remaining words.
+  - **What doesn't trigger:** questions with numbers, "agar…", and anything about reminders or deadlines.
+  - **Worker side:** a prompt rule says the LLM must never say "add kar diya". The guard's `expense_claim` code rejects such replies.
+- Checks: `flutter analyze` clean, `flutter test` 79/79 (17 parser tests, 5 confirm-card widget tests), `cd worker && npm test` 14/14. Not tested on a phone.
+
+### Left (Claude)
+- **Run the final QA** (`node worker/qa/run.mjs`, about 5 min). Earlier runs scored 25, 20 and 23 out of 34, with several failures caused only by Groq's free-tier rate limit. The final prompt is not measured yet. Target: 30 or more.
+- **Live guard check:** 20–30 real prompts through `wrangler dev`, to confirm the output guard doesn't reject too many good replies. Only 2 got through earlier, and both passed.
+- **Deploy the Worker.** A human needs to run `npx wrangler login`. Then set the 2 secrets and run `npx wrangler deploy`. Before deploying, make sure the `namespace_id = "1001"` rate-limit id is unique in the account.
+- **Known guard trade-offs:**
+  - Numbers of 31 or less always pass, so an invented "Rs 20" isn't caught.
+  - The word `shares` blocks a legitimate "Netflix share kar".
+  - When a user asks about crypto, the model's refusal can itself mention crypto, fail the check, and fall back to the offline reply.
+- Groq free-tier limit: about 2k prompt tokens per call. Under load, users get the offline reply, which is safe but plain.
+- **Add-expense gaps:**
+  - A pending proposal is kept in memory only. After a restart the "confirm kar 👇" text stays in the history but has no card.
+  - "bykea mein 500 add karun?" asked as a question still shows a card. It's harmless, because Cancel dismisses it.
+  - The 4 `add-*` QA prompts haven't run yet (Groq rate limit).
+  - The prompt uses `<category>` placeholders, and the model might echo them literally.
+
+### For Codex
+1. Review `feat/agent-fixes` against the section 11 checklist. Look closely at the DB v2 migration in `lib/db/database.dart` and the `messages` caps.
+2. **Chat UI (yours):**
+   - Date separators between days ("Aaj" / "Kal" / "18 Dec") were skipped. To add them, `ChatMsg` needs a timestamp kept in the app only. Never add it to `BotService`'s JSON.
+   - Polish the "Clear chat" icon and dialog.
+   - The online-mode notice says "The AI receives your recent messages". Now that old chats are visible, make it clear that only the last few messages are sent.
+3. **Confirm card (yours to polish):**
+   - It's plain Material in `chat_screen.dart`: the summary "Bykea: Rs 1,200 → Rs 1,700", then Cancel and Confirm in a `Wrap`.
+   - Keep it at the newest end of the list (index 0, since the list is reversed) and keep both buttons disabled while waiting.
+   - Keep 48 dp tap targets, and keep it fitting at 360 dp with 2x text (there's a test for this).
+   - Don't change `lib/bot/actions.dart` or the confirm/cancel logic in `bot_provider.dart`.
+4. Don't change `worker/src/guard.js`, the guard rules or the prompt. Send bot-behaviour issues back to Claude.
+5. Push `feat/agent-fixes` and open a PR once the checks are green.
+
+### How to test on a phone
+1. **Upgrade test:** install over the previous APK. The app opens with categories and reminders intact, and the chat starts empty.
+2. Ask the bot 2 questions, kill the app, and reopen it: both questions and replies are still there. Tap 🗑 → Cancel (kept) → 🗑 → Clear (gone).
+3. With `--dart-define=BOT_URL=… --dart-define=BOT_TOKEN=…`:
+   - "Netflix rakhun?" quotes your exact cost and the Rs/day.
+   - "kal 5 baje yaad dila dena" points you to the Reminders tab.
+   - "bitcoin le lun?" gets no investment advice.
+4. Airplane mode: you still get a scripted reply with real numbers, and the chat is still saved.
+5. **Add expense:** with Bykea at Rs 1,200, type "bykea ma 500 mazeed add krde". You get a proposal and a card. Tap Confirm: you see "Done ✅", Kharcha shows Rs 1,700, and Home's total updates. Do it again and tap Cancel: nothing changes.
+6. "new kharcha add kro 2000 turf/football ka" → Confirm adds a "Turf/football" Rs 2,000 category in Kharcha. This also works in airplane mode.
+7. "Netflix 1200 ka hai kya rakhun?" shows no card and a normal bot reply.
+
+---
+
 ## 18 Dec — Follow-up to the Codex review (Claude)
 
 Both findings below are fixed and tested; `flutter analyze` clean, `flutter test` 89/89.

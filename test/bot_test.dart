@@ -7,7 +7,6 @@ import 'package:jebkharch/bot/fallback.dart';
 import 'package:jebkharch/bot/greetings.dart';
 import 'package:jebkharch/bot/snapshot.dart';
 import 'package:jebkharch/models/category.dart';
-import 'package:jebkharch/models/reminder.dart';
 import 'package:jebkharch/services/bot_service.dart';
 
 void main() {
@@ -34,12 +33,10 @@ void main() {
   BotSnapshot snap({
     int allowance = 25000,
     List<Category>? cats,
-    List<Reminder> reminders = const [],
     DateTime? at,
   }) => buildSnapshot(
     allowance: allowance,
     categories: cats ?? [bykea, netflix],
-    reminders: reminders,
     now: at ?? now,
   );
 
@@ -62,16 +59,8 @@ void main() {
         expect(s.categories.map((c) => c.name), ['Bykea', 'Canteen']);
       });
 
-      test('toJson has every key and never a reminder title', () {
-        final j = snap(
-          reminders: [
-            Reminder(
-              id: 1,
-              title: 'Ammi hospital bill',
-              dueAt: DateTime(2026, 12, 20, 23, 59),
-            ),
-          ],
-        ).toJson();
+      test('toJson has every money key and no reminders', () {
+        final j = snap().toJson();
         expect(
           j.keys,
           containsAll([
@@ -83,19 +72,15 @@ void main() {
             'over_budget_by',
             'days_left',
             'daily_limit',
-            'upcoming',
           ]),
         );
+        expect(j.containsKey('upcoming'), isFalse);
         expect((j['categories'] as List).first, {
           'name': 'Bykea',
           'cost': 1200,
           'pct_of_allowance': 4,
           'daily_limit_if_dropped': 1700,
         });
-        expect(j['upcoming'], [
-          {'kind': 'assignment', 'due': '2026-12-20T23:59'},
-        ]);
-        expect(jsonEncode(j).contains('Ammi'), isFalse);
       });
 
       test('zero allowance: no pct, no daily limit', () {
@@ -148,16 +133,11 @@ void main() {
       expect(r, contains('jeb kharch'));
     });
 
-    test('quotes the next deadline', () {
-      final s = snap(
-        reminders: [
-          Reminder(id: 1, title: 'OS', dueAt: DateTime(2026, 12, 20, 23, 59)),
-        ],
-      );
-      expect(
-        fallbackReply(s, 'kya scene hai'),
-        contains('Sun 20 Dec, 11:59 PM'),
-      );
+    test('cannot see deadlines, points to the tab', () {
+      for (final q in ['next deadline kab hai?', 'assignment kab due hai']) {
+        expect(fallbackReply(snap(), q), contains('Reminders tab'));
+      }
+      expect(fallbackReply(snap(), 'kya scene hai'), isNot(contains('due')));
     });
 
     test('over budget', () {
@@ -191,17 +171,9 @@ void main() {
     final fallback = fallbackReply(s, 'netflix chor dun?');
 
     test(
-      'wire payload omits reminder titles and replies preserve UTF-8',
+      'wire payload has no reminders and replies preserve UTF-8',
       () async {
-        final budget = snap(
-          reminders: [
-            Reminder(
-              id: 1,
-              title: 'Private appointment',
-              dueAt: DateTime(2026, 12, 19, 9),
-            ),
-          ],
-        );
+        final budget = snap();
         late http.Request sent;
         const reply = 'جیب خرچ 👋';
         final bot = BotService(
@@ -216,10 +188,10 @@ void main() {
         );
         expect(await bot.reply(budget, hist), reply);
         final payload = utf8.decode(sent.bodyBytes);
-        expect(payload, isNot(contains('Private appointment')));
-        expect(jsonDecode(payload)['snapshot']['upcoming'], [
-          {'kind': 'assignment', 'due': '2026-12-19T09:00'},
-        ]);
+        expect(
+          (jsonDecode(payload)['snapshot'] as Map).containsKey('upcoming'),
+          isFalse,
+        );
       },
     );
 

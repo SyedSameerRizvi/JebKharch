@@ -1,8 +1,8 @@
-import '../models/reminder.dart';
 import '../models/category.dart';
 import 'snapshot.dart';
 
 final _reminderAsk = RegExp(r'yaad|remind|alarm|notif');
+final _deadlineAsk = RegExp(r'deadline|\bdue\b|assignment');
 
 /// Offline / error / timeout reply (AGENTS.md 7.3). Scripted, local, and
 /// built only from snapshot numbers, so airplane mode still gives real advice.
@@ -13,6 +13,11 @@ String fallbackReply(BotSnapshot s, String message) {
   if (_reminderAsk.hasMatch(m)) {
     return 'Bhai main reminder set nahi kar sakta 🙏 Reminders tab mein add '
         'kar le, wahan se notification time pe aa jayegi.';
+  }
+  // The bot sees kharcha only, never reminders (AGENTS.md 3.9).
+  if (_deadlineAsk.hasMatch(m)) {
+    return 'Bhai main tere reminders nahi dekh sakta 🙏 Deadlines Reminders '
+        'tab mein check kar le.';
   }
   if (s.allowance == 0 && s.categories.isEmpty) {
     return 'Pehle apna monthly jeb kharch aur fixed kharchay add kar, phir '
@@ -52,12 +57,6 @@ String fallbackReply(BotSnapshot s, String message) {
     } else {
       parts.add('Bacha ${formatRs(s.free)}, yani ${formatRs(s.dailyLimit)}/day max till month-end. Lock in 🔒');
     }
-  }
-
-  if (s.upcoming.isNotEmpty) {
-    final next = s.upcoming.first;
-    final kind = Reminder.kindLabels[next['kind']] ?? next['kind'];
-    parts.add('Aur yaad rakh: next $kind due ${formatDue(DateTime.parse(next['due']!))}.');
   }
   return parts.join(' ');
 }

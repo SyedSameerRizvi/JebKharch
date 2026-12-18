@@ -1,17 +1,24 @@
 // JebKharch bot proxy (AGENTS.md 8): one route, POST /chat.
 // Holds the API key, adds the system prompt, stores and logs nothing.
 import { SYSTEM_PROMPT } from "./prompt.js";
+import { NUDGE, checkReply, safeEqual, sanitizeSnapshot, stripControl } from "./guard.js";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 
 const MAX_BODY = 12_000; // bytes
 const MAX_MESSAGES = 10;
 const MAX_CHARS = 500; // per message, same cap as the app's text field
+const LLM_TIMEOUT_MS = 6_500; // answer before the app's 8 s timeout
+const RETRY_BEFORE_MS = 3_500; // only retry a bad reply if there's time left
 
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
     status,
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+    },
   });
 
 // Last 10 user/assistant text messages, starting with a user turn.
@@ -26,9 +33,31 @@ function cleanMessages(raw) {
         m.content.trim(),
     )
     .slice(-MAX_MESSAGES)
-    .map((m) => ({ role: m.role, content: m.content.slice(0, MAX_CHARS) }));
+    .map((m) => ({ role: m.role, content: stripControl(m.content.slice(0, MAX_CHARS)) }));
   while (msgs.length && msgs[0].role !== "user") msgs.shift();
   return msgs;
+}
+
+async function askGroq(env, messages) {
+  const res = await fetch(GROQ_URL, {
+    method: "POST",
+    signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
+    headers: {
+      authorization: `Bearer ${env.GROQ_API_KEY}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      model: env.MODEL || "openai/gpt-oss-120b",
+      // Reasoning model: keep thinking short (8 s app timeout) and out of the reply.
+      reasoning_effort: "low",
+      reasoning_format: "hidden",
+      max_completion_tokens: 1024, // includes reasoning tokens; replies are 1-3 sentences
+      messages,
+    }),
+  });
+  if (!res.ok) throw new Error(`status ${res.status}`);
+  const data = await res.json();
+  return data?.choices?.[0]?.message?.content?.trim() ?? "";
 }
 
 export default {
@@ -37,13 +66,27 @@ export default {
     if (req.method !== "POST" || pathname !== "/chat") {
       return json({ error: "not found" }, 404);
     }
+    // Per-IP limit (wrangler.toml [[ratelimits]]); absent in tests, skipped.
+    if (env.RATE_LIMITER) {
+      const key = req.headers.get("cf-connecting-ip") || "unknown";
+      const { success } = await env.RATE_LIMITER.limit({ key });
+      if (!success) return json({ error: "rate limited" }, 429);
+    }
     // shortcut: shared token ships inside the APK, only stops random abuse; use real auth after the hackathon.
-    if (!env.APP_TOKEN || req.headers.get("x-jeb-token") !== env.APP_TOKEN) {
+    if (!env.APP_TOKEN || !safeEqual(req.headers.get("x-jeb-token") ?? "", env.APP_TOKEN)) {
       return json({ error: "unauthorized" }, 401);
     }
+    if (!(req.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) {
+      return json({ error: "unsupported media type" }, 415);
+    }
 
-    const raw = await req.text();
-    if (raw.length > MAX_BODY) return json({ error: "too large" }, 413);
+    // Cap in UTF-8 bytes, not JS chars (Urdu/emoji are 2-4 bytes each).
+    if (Number(req.headers.get("content-length")) > MAX_BODY) {
+      return json({ error: "too large" }, 413);
+    }
+    const buf = await req.arrayBuffer();
+    if (buf.byteLength > MAX_BODY) return json({ error: "too large" }, 413);
+    const raw = new TextDecoder().decode(buf);
     let body;
     try {
       body = JSON.parse(raw);
@@ -51,59 +94,48 @@ export default {
       return json({ error: "bad json" }, 400);
     }
     const messages = cleanMessages(body?.messages);
-    const snapshot = body?.snapshot;
     if (!messages.length || messages.at(-1).role !== "user" ||
-        !snapshot || typeof snapshot !== "object") {
+        !body?.snapshot || typeof body.snapshot !== "object") {
       return json({ error: "bad request" }, 400);
     }
-
-    // Code does the date math too: hours left per deadline (due is Karachi local time, UTC+5, no DST).
-    if (Array.isArray(snapshot.upcoming)) {
-      snapshot.upcoming = snapshot.upcoming.slice(0, 3).map((u) => {
-        const ms = Date.parse(`${u?.due}:00+05:00`) - Date.now();
-        return { kind: u?.kind, due: u?.due, hours_until_due: Number.isNaN(ms) ? null : Math.floor(ms / 3_600_000) };
-      });
-    }
+    const snapshot = sanitizeSnapshot(body.snapshot);
 
     const now = new Date().toLocaleString("en-GB", {
       timeZone: "Asia/Karachi",
       dateStyle: "full",
       timeStyle: "short",
     });
+    const chat = [
+      {
+        role: "system",
+        content: `${SYSTEM_PROMPT}\n\nCurrent time (Asia/Karachi): ${now}\n<snapshot>\n${JSON.stringify(snapshot)}\n</snapshot>`,
+      },
+      ...messages,
+    ];
+    // Numbers the user typed (or today's date) may be echoed back.
+    const userTexts = [now, ...messages.filter((m) => m.role === "user").map((m) => m.content)];
 
+    const started = Date.now();
     try {
-      const res = await fetch(GROQ_URL, {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${env.GROQ_API_KEY}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({
-          model: env.MODEL || "openai/gpt-oss-120b",
-          // Reasoning model: keep thinking short (8 s app timeout) and out of the reply.
-          reasoning_effort: "low",
-          reasoning_format: "hidden",
-          max_completion_tokens: 1024, // includes reasoning tokens; replies are 1-3 sentences
-          messages: [
-            {
-              role: "system",
-              content: `${SYSTEM_PROMPT}\n\nCurrent time (Asia/Karachi): ${now}\n<snapshot>\n${JSON.stringify(snapshot)}\n</snapshot>`,
-            },
-            ...messages,
-          ],
-        }),
-      });
-      if (!res.ok) {
-        // Status only, never the request body.
-        console.error("llm call failed", res.status);
-        return json({ error: "upstream" }, 502);
+      let reply = await askGroq(env, chat);
+      let problem = checkReply(reply, snapshot, userTexts);
+      if (problem && Date.now() - started < RETRY_BEFORE_MS) {
+        console.error(`guard:${problem}`); // reason code only, never content
+        reply = await askGroq(env, [
+          ...chat,
+          { role: "assistant", content: reply || "..." },
+          { role: "system", content: `Rewrite your last reply. ${NUDGE[problem]}` },
+        ]);
+        problem = checkReply(reply, snapshot, userTexts);
       }
-      const data = await res.json();
-      const reply = data?.choices?.[0]?.message?.content?.trim();
-      // Empty reply: the app shows its offline fallback instead.
-      return reply ? json({ reply }) : json({ error: "empty" }, 502);
+      if (problem) {
+        console.error(`guard:${problem}`);
+        return json({ error: "guardrail" }, 502); // app shows its offline reply
+      }
+      return json({ reply });
     } catch (e) {
-      console.error("llm call failed", e?.name);
+      // Status or error name only, never the request body.
+      console.error("llm call failed", e?.name === "Error" ? e.message : e?.name);
       return json({ error: "upstream" }, 502);
     }
   },
