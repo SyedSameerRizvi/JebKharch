@@ -2,6 +2,18 @@
 
 Newest entry on top. Every big update lands here (and in the branch's last commit message).
 
+## 18 Dec, night — Four themes the user can switch between (Claude)
+
+**Decided by the user:** the marigold look is out; the app ships with four looks and the user picks one. Local commit on `feat/pocket-ui`, not pushed.
+
+- Night denim (default), Clean, Rooh Afza, Pista: `palettes` in `lib/theme.dart`. Read colours with `context.colors`, never fixed ones, so a change fades through the app. `PocketColors` is gone.
+- Picker: the palette button on Home (`lib/widgets/palette_button.dart`). Saved as `palette` in `settings` on the phone only: not in the backup, and back to the default after log out.
+- The app icon and the system splash use the default colours. Android can't change them with the choice.
+- `test/palette_test.dart` checks that text is readable (4.5:1) in every look, at 360 dp with 2x text, and that the choice is remembered. Adding a look: add it to `palettes`; the test covers it.
+- Checked: analyze clean, 146/146 tests, release build on the emulator.
+
+---
+
 ## 18 Dec, night — Jugaar + Jebby, denim theme, more motion, freer bot (Claude)
 
 **Decided by the user:** the app is now **Jugaar**, the bot is **Jebby**; the dark mint theme is out. Committed on `feat/pocket-ui`, **not pushed**.

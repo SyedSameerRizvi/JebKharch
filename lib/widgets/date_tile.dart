@@ -27,16 +27,16 @@ class DateTile extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final days = label.endsWith(' din');
     final soon = label == 'Aaj' || label == 'Kal';
-    final on = soon ? PocketColors.ink : PocketColors.onDenim;
+    final on = soon ? context.colors.ink : context.colors.onPocket;
     return Container(
       width: 66,
       height: 66,
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: switch (label) {
-          'Late' => PocketColors.alert,
-          'Aaj' || 'Kal' => PocketColors.stitch,
-          _ => PocketColors.denim,
+          'Late' => context.colors.alert,
+          'Aaj' || 'Kal' => context.colors.stitch,
+          _ => context.colors.pocket,
         },
         borderRadius: BorderRadius.circular(16),
       ),

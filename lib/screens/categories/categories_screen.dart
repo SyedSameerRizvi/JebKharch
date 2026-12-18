@@ -82,7 +82,7 @@ class _Header extends ConsumerWidget {
       children: [
         Text(
           'Har mahine fixed',
-          style: text.bodyLarge?.copyWith(color: PocketColors.muted),
+          style: text.bodyLarge?.copyWith(color: context.colors.muted),
         ),
         CountingRupees(s.total, style: text.displayMedium),
         Text(
@@ -97,7 +97,7 @@ class _Header extends ConsumerWidget {
                 ? '${formatRs(s.overBy)} over budget'
                 : '${formatRs(s.free)} free · ${formatRs(s.dailyLimit)}/day till month-end',
             style: text.bodyMedium?.copyWith(
-              color: s.overBy > 0 ? PocketColors.alert : PocketColors.muted,
+              color: s.overBy > 0 ? context.colors.alert : context.colors.muted,
               fontWeight: s.overBy > 0 ? FontWeight.w700 : null,
             ),
           ),
@@ -138,16 +138,16 @@ class _Slip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = category;
     final text = Theme.of(context).textTheme
-        .apply(bodyColor: PocketColors.ink, displayColor: PocketColors.ink);
+        .apply(bodyColor: context.colors.ink, displayColor: context.colors.ink);
     final large = MediaQuery.textScalerOf(context).scale(16) > 22;
     final amount = Text(formatRs(c.monthlyCost), style: text.headlineSmall);
     final slip = Pressable(
       child: Material(
-        color: PocketColors.slips[index % PocketColors.slips.length],
+        color: context.colors.slips[index % context.colors.slips.length],
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           // The ground-coloured edge keeps overlapping slips apart.
-          side: const BorderSide(color: PocketColors.ground, width: 3),
+          side: BorderSide(color: context.colors.ground, width: 3),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -196,14 +196,14 @@ class _PocketEdge extends StatelessWidget {
   const _PocketEdge();
   @override
   Widget build(BuildContext context) => ColoredBox(
-    color: PocketColors.denim,
+    color: context.colors.pocket,
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const SizedBox(
+        SizedBox(
           height: 34,
           width: double.infinity,
-          child: CustomPaint(painter: _LipPainter()),
+          child: CustomPaint(painter: _LipPainter(context.colors)),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
@@ -211,8 +211,8 @@ class _PocketEdge extends StatelessWidget {
             child: FilledButton.icon(
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(54),
-                backgroundColor: PocketColors.stitch,
-                foregroundColor: PocketColors.ink,
+                backgroundColor: context.colors.stitch,
+                foregroundColor: context.colors.ink,
               ),
               onPressed: () => _openForm(context),
               icon: const Icon(Icons.add_rounded),
@@ -226,15 +226,13 @@ class _PocketEdge extends StatelessWidget {
 }
 
 class _LipPainter extends CustomPainter {
-  const _LipPainter();
+  const _LipPainter(this.colors);
+  final Palette colors;
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = PocketColors.denimShade,
-    );
+    canvas.drawRect(Offset.zero & size, Paint()..color = colors.pocketShade);
     final stitch = Paint()
-      ..color = PocketColors.stitch
+      ..color = colors.stitch
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round;
     for (double x = 18; x < size.width - 18; x += 19) {
@@ -243,7 +241,7 @@ class _LipPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LipPainter old) => false;
+  bool shouldRepaint(_LipPainter old) => colors != old.colors;
 }
 
 Future<void> _editAllowance(

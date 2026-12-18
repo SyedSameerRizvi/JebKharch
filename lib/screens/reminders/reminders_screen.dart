@@ -130,7 +130,7 @@ class _Header extends ConsumerWidget {
               children: [
                 Text(
                   'Sab se pehle',
-                  style: text.bodyLarge?.copyWith(color: PocketColors.muted),
+                  style: text.bodyLarge?.copyWith(color: context.colors.muted),
                 ),
                 Text(
                   next!.title,
@@ -142,8 +142,8 @@ class _Header extends ConsumerWidget {
                   when.endsWith('din') ? '$when mein' : when,
                   style: text.headlineMedium?.copyWith(
                     color: when == 'Late'
-                        ? PocketColors.alert
-                        : PocketColors.denim,
+                        ? context.colors.alert
+                        : context.colors.pocket,
                   ),
                 ),
               ],
@@ -195,18 +195,18 @@ class _ReminderTileState extends ConsumerState<_ReminderTile> {
     final r = widget.reminder;
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final quiet = text.bodySmall?.copyWith(color: PocketColors.muted);
+    final quiet = text.bodySmall?.copyWith(color: context.colors.muted);
     final (label, color) = switch (widget.status) {
       ReminderStatus.overdue => ('Overdue', scheme.error),
       ReminderStatus.dueSoon => ('Due soon', scheme.tertiary),
-      ReminderStatus.done => ('Done', PocketColors.muted),
+      ReminderStatus.done => ('Done', context.colors.muted),
       ReminderStatus.upcoming => (null, null),
     };
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Pressable(
         child: Material(
-          color: r.done ? Colors.transparent : PocketColors.panel,
+          color: r.done ? Colors.transparent : context.colors.panel,
           borderRadius: BorderRadius.circular(20),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -230,7 +230,7 @@ class _ReminderTileState extends ConsumerState<_ReminderTile> {
                           r.title,
                           style: r.done
                               ? text.bodyLarge?.copyWith(
-                                  color: PocketColors.muted,
+                                  color: context.colors.muted,
                                   decoration: TextDecoration.lineThrough,
                                 )
                               : text.titleMedium,
@@ -287,15 +287,18 @@ class _DoneButton extends StatelessWidget {
             ? Duration.zero
             : const Duration(milliseconds: 420),
         curve: Curves.easeOut,
-        builder: (_, t, _) =>
-            CustomPaint(size: const Size.square(36), painter: _CheckPainter(t)),
+        builder: (_, t, _) => CustomPaint(
+          size: const Size.square(36),
+          painter: _CheckPainter(t, context.colors),
+        ),
       ),
     ),
   );
 }
 
 class _CheckPainter extends CustomPainter {
-  const _CheckPainter(this.t);
+  const _CheckPainter(this.t, this.colors);
+  final Palette colors;
   final double t;
   @override
   void paint(Canvas canvas, Size size) {
@@ -304,7 +307,7 @@ class _CheckPainter extends CustomPainter {
       centre,
       size.width / 2 - 1,
       Paint()
-        ..color = PocketColors.muted
+        ..color = colors.muted
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2,
     );
@@ -312,7 +315,7 @@ class _CheckPainter extends CustomPainter {
     // Threads fly off as it pops; gone again once it is at rest.
     if (t < 1) {
       final thread = Paint()
-        ..color = PocketColors.rivet.withValues(alpha: 1 - t)
+        ..color = colors.rivet.withValues(alpha: 1 - t)
         ..strokeWidth = 3
         ..strokeCap = StrokeCap.round;
       for (var i = 0; i < 8; i++) {
@@ -328,7 +331,7 @@ class _CheckPainter extends CustomPainter {
     canvas.drawCircle(
       centre,
       size.width / 2 * (t < .6 ? t / .6 * 1.12 : 1.12 - .12 * (t - .6) / .4),
-      Paint()..color = PocketColors.denim,
+      Paint()..color = colors.pocket,
     );
     final check = Path()
       ..moveTo(size.width * .29, size.height * .52)
@@ -338,7 +341,7 @@ class _CheckPainter extends CustomPainter {
     canvas.drawPath(
       line.extractPath(0, line.length * t),
       Paint()
-        ..color = PocketColors.onDenim
+        ..color = colors.onPocket
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3
         ..strokeCap = StrokeCap.round
@@ -347,5 +350,5 @@ class _CheckPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_CheckPainter old) => t != old.t;
+  bool shouldRepaint(_CheckPainter old) => t != old.t || colors != old.colors;
 }

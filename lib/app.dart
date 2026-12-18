@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'providers/account_provider.dart';
 import 'providers/categories_provider.dart';
+import 'providers/palette_provider.dart';
 import 'screens/account/account_screen.dart';
 import 'screens/account/recovery_code_screen.dart';
 import 'screens/onboarding/onboarding_screen.dart';
@@ -18,7 +19,10 @@ class JebKharchApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => MaterialApp(
     title: 'Jugaar',
     debugShowCheckedModeBanner: false,
-    theme: appTheme,
+    theme: themeFor(ref.watch(paletteProvider)),
+    themeAnimationDuration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 450),
     home: AnimatedSwitcher(
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero

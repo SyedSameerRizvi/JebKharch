@@ -43,7 +43,7 @@ void main() {
     );
     expect(
       Theme.of(tester.element(find.byType(Card))).brightness,
-      Brightness.light,
+      Brightness.dark,
     );
     expect(tester.takeException(), isNull);
   });

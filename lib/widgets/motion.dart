@@ -186,7 +186,9 @@ class _PocketLoaderState extends State<PocketLoader>
                 ? 0.0
                 : math.sin((t - .62) / .38 * math.pi * 2) * (1 - t) * .16;
             return CustomPaint(
-              painter: _c.isAnimating ? _CoinPainter(t / .62) : null,
+              painter: _c.isAnimating
+                  ? _CoinPainter(t / .62, context.colors)
+                  : null,
               child: Transform.scale(
                 scaleX: 1 + hit,
                 scaleY: 1 - hit,
@@ -204,7 +206,8 @@ class _PocketLoaderState extends State<PocketLoader>
 
 /// One coin falling from above, turning as it goes, into the pocket.
 class _CoinPainter extends CustomPainter {
-  const _CoinPainter(this.t);
+  const _CoinPainter(this.t, this.colors);
+  final Palette colors;
   final double t;
   @override
   void paint(Canvas canvas, Size size) {
@@ -216,18 +219,18 @@ class _CoinPainter extends CustomPainter {
       height: 30,
     );
     canvas
-      ..drawOval(face, Paint()..color = PocketColors.panel)
+      ..drawOval(face, Paint()..color = colors.panel)
       ..drawOval(
         face.deflate(1.5),
         Paint()
-          ..color = PocketColors.rivet
+          ..color = colors.rivet
           ..style = PaintingStyle.stroke
           ..strokeWidth = 3,
       );
   }
 
   @override
-  bool shouldRepaint(_CoinPainter old) => t != old.t;
+  bool shouldRepaint(_CoinPainter old) => t != old.t || colors != old.colors;
 }
 
 /// Gives a little under the finger. Only watches the touch: the child keeps its

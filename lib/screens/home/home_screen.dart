@@ -11,6 +11,7 @@ import '../../providers/account_provider.dart';
 import '../../providers/reminders_provider.dart';
 import '../../theme.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/palette_button.dart';
 import '../../widgets/pocket.dart';
 import '../../widgets/date_tile.dart';
 import '../account/account_screen.dart';
@@ -69,7 +70,7 @@ class _HomeState extends ConsumerState<HomeScreen> {
           },
           child: const Text('Jugaar'),
         ),
-        actions: const [AccountButton()],
+        actions: const [PaletteButton(), AccountButton()],
       ),
       body: s == null
           ? Center(
@@ -90,7 +91,7 @@ class _HomeState extends ConsumerState<HomeScreen> {
                     child: Text(
                       homeGreeting(s, nickname: name),
                       style: text.bodyLarge?.copyWith(
-                        color: PocketColors.muted,
+                        color: context.colors.muted,
                       ),
                     ),
                   ),
@@ -157,7 +158,7 @@ class _HomeState extends ConsumerState<HomeScreen> {
                                             Text(
                                               'Sab se bara kharcha, ${formatRs(s.categories.first.monthlyCost)}',
                                               style: text.bodySmall?.copyWith(
-                                                color: PocketColors.muted,
+                                                color: context.colors.muted,
                                               ),
                                             ),
                                           ],
@@ -186,7 +187,8 @@ class _HomeState extends ConsumerState<HomeScreen> {
                                                 deadlineLabel(next.dueAt, now),
                                                 style: text.headlineSmall
                                                     ?.copyWith(
-                                                      color: PocketColors.denim,
+                                                      color:
+                                                          context.colors.pocket,
                                                     ),
                                               ),
                                             ),
@@ -260,9 +262,9 @@ class _BudgetBar extends StatelessWidget {
         children: [
           TextSpan(
             text: ' $what',
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.w400,
-              color: PocketColors.muted,
+              color: context.colors.muted,
             ),
           ),
         ],
@@ -300,11 +302,11 @@ class _BudgetBar extends StatelessWidget {
                       SizedBox(
                         width: (c.maxWidth - gap) * share,
                         child: part(
-                          over ? PocketColors.alert : PocketColors.rivet,
+                          over ? context.colors.alert : context.colors.rivet,
                         ),
                       ),
                       SizedBox(width: gap),
-                      Expanded(child: part(PocketColors.denim)),
+                      Expanded(child: part(context.colors.pocket)),
                     ],
                   );
                 },

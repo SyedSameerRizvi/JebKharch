@@ -77,6 +77,7 @@ Do not add packages beyond this list without a one-line reason in the PR.
 ```sql
 CREATE TABLE settings   (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- keys: allowance (int PKR), nickname (optional, for greeting), onboarded ('1')
+-- palette (the chosen look, this phone only)
 -- account keys, never backed up: backup_key, backup_seen, backup_recovery, backup_card_hidden, bot_consent
 
 CREATE TABLE categories (
@@ -209,7 +210,7 @@ test/
 
 ## 12. UI direction (Codex owns this)
 
-- The approved design is **The Pocket**: brief and mockups in `docs/design/pocket/`. Colours changed on 18 Dec: marigold ground, denim pocket with orange stitching, green banknote, costs in banknote colours, big numbers. The colours in the old mockups no longer apply.
+- The approved design is **The Pocket**: brief and mockups in `docs/design/pocket/`. Colours changed on 18 Dec: the user picks one of four looks (Night denim by default, Clean, Rooh Afza, Pista) with the palette button on Home. Use `context.colors`, never fixed colours. The colours in the old mockups no longer apply.
 - Bottom nav with 4 tabs: **Home**, **Kharcha** (categories), **Reminders**, **Jebby** (the bot).
 - Home: today's limit on a note in the pocket, fixed vs free bar, next deadline (or the biggest cost when over budget), "Jebby se poocho" button. Over budget it becomes "Kya cut karun?" and asks Jebby that question straight away.
 - Kharcha: paper slips above a pocket edge. Reminders: date tiles. Tap a row to edit; delete is inside the form.

@@ -127,7 +127,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: PocketColors.panel,
+        backgroundColor: context.colors.panel,
         titleSpacing: 16,
         toolbarHeight: 76,
         title: Row(
@@ -190,7 +190,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           ? 'Budget se upar'
                           : 'Aaj ka limit',
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: PocketColors.muted,
+                        color: context.colors.muted,
                       ),
                     ),
                   ),
@@ -452,7 +452,7 @@ class _Bubble extends StatelessWidget {
             margin: const EdgeInsets.symmetric(vertical: 5),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
             decoration: BoxDecoration(
-              color: mine ? colors.primary : PocketColors.panel,
+              color: mine ? colors.primary : context.colors.panel,
               borderRadius: BorderRadius.only(
                 topLeft: round,
                 topRight: round,
@@ -570,7 +570,7 @@ class _ConfirmCard extends StatelessWidget {
     final theme = Theme.of(context);
     const size = Size(104, 48);
     return Card(
-      color: PocketColors.note,
+      color: context.colors.note,
       margin: const EdgeInsets.symmetric(vertical: 6),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -580,7 +580,7 @@ class _ConfirmCard extends StatelessWidget {
             Text(
               'Monthly kharcha',
               style: theme.textTheme.labelLarge?.copyWith(
-                color: PocketColors.ink,
+                color: context.colors.ink,
               ),
             ),
             const SizedBox(height: 6),
@@ -588,7 +588,7 @@ class _ConfirmCard extends StatelessWidget {
               summary,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
-                color: PocketColors.ink,
+                color: context.colors.ink,
               ),
             ),
             const SizedBox(height: 16),
@@ -600,7 +600,7 @@ class _ConfirmCard extends StatelessWidget {
                 TextButton(
                   style: TextButton.styleFrom(
                     minimumSize: size,
-                    foregroundColor: PocketColors.ink,
+                    foregroundColor: context.colors.ink,
                   ),
                   onPressed: onCancel,
                   child: const Text('Cancel'),
@@ -608,8 +608,8 @@ class _ConfirmCard extends StatelessWidget {
                 FilledButton(
                   style: FilledButton.styleFrom(
                     minimumSize: size,
-                    backgroundColor: PocketColors.denim,
-                    foregroundColor: PocketColors.onDenim,
+                    backgroundColor: context.colors.pocket,
+                    foregroundColor: context.colors.onPocket,
                   ),
                   onPressed: onConfirm,
                   child: const Text('Confirm'),
@@ -707,7 +707,7 @@ class _Comparison extends StatelessWidget {
     Widget tile(String label, int amount, bool note) => Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: note ? PocketColors.note : PocketColors.panel,
+        color: note ? context.colors.note : context.colors.panel,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
@@ -716,18 +716,19 @@ class _Comparison extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              color: note ? PocketColors.ink : PocketColors.muted,
+              color: note ? context.colors.ink : context.colors.muted,
             ),
           ),
           CountingRupees(
             amount,
-            style: Theme.of(context).textTheme.headlineMedium
-                ?.copyWith(color: note ? PocketColors.ink : PocketColors.text),
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              color: note ? context.colors.ink : context.colors.text,
+            ),
           ),
           Text(
             'per day',
             style: TextStyle(
-              color: note ? PocketColors.ink : PocketColors.muted,
+              color: note ? context.colors.ink : context.colors.muted,
             ),
           ),
         ],

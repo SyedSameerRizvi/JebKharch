@@ -89,6 +89,7 @@ class _PocketState extends State<Pocket> with TickerProviderStateMixin {
   late final _blink = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 110),
+    value: widget.shy ? 1 : 0,
   );
   late final _squish = AnimationController(
     vsync: this,
@@ -209,7 +210,14 @@ class _PocketState extends State<Pocket> with TickerProviderStateMixin {
                 );
               },
               child: CustomPaint(
-                painter: PocketPainter(_morph, _look, _blink, _from, _to),
+                painter: PocketPainter(
+                  _morph,
+                  _look,
+                  _blink,
+                  _from,
+                  _to,
+                  context.colors,
+                ),
                 child: const SizedBox.expand(),
               ),
             ),
@@ -221,8 +229,15 @@ class _PocketState extends State<Pocket> with TickerProviderStateMixin {
 }
 
 class PocketPainter extends CustomPainter {
-  PocketPainter(this.morph, this.look, this.blink, this.from, this.to)
-    : super(repaint: Listenable.merge([morph, look, blink]));
+  PocketPainter(
+    this.morph,
+    this.look,
+    this.blink,
+    this.from,
+    this.to,
+    this.colors,
+  ) : super(repaint: Listenable.merge([morph, look, blink]));
+  final Palette colors;
   final Animation<double> morph, look, blink;
   final double from, to;
   @override
@@ -231,16 +246,11 @@ class PocketPainter extends CustomPainter {
     final mood =
         from + (to - from) * Curves.easeOutCubic.transform(morph.value);
     final red = (mood - 1).clamp(0.0, 1.0);
-    final fill = Paint()
-      ..color = Color.lerp(PocketColors.denim, PocketColors.alert, red)!;
+    final fill = Paint()..color = Color.lerp(colors.pocket, colors.alert, red)!;
     final shade = Paint()
-      ..color = Color.lerp(
-        PocketColors.denimShade,
-        PocketColors.alertShade,
-        red,
-      )!;
+      ..color = Color.lerp(colors.pocketShade, colors.alertShade, red)!;
     final line = Paint()
-      ..color = PocketColors.stitch
+      ..color = colors.stitch
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
@@ -303,18 +313,14 @@ class PocketPainter extends CustomPainter {
         ..lineTo(314, 60),
     );
     for (final x in [14.0, 328.0]) {
-      canvas.drawCircle(
-        Offset(x, 17),
-        6.5,
-        Paint()..color = PocketColors.rivet,
-      );
+      canvas.drawCircle(Offset(x, 17), 6.5, Paint()..color = colors.rivet);
       canvas.drawCircle(
         Offset(x - 1.5, 15.5),
         2.2,
-        Paint()..color = PocketColors.onDenim.withValues(alpha: .7),
+        Paint()..color = colors.onPocket.withValues(alpha: .7),
       );
     }
-    final eye = Paint()..color = PocketColors.onDenim;
+    final eye = Paint()..color = colors.onPocket;
     final eyeHeight = (30 - mood * 7) * (1 - .88 * blink.value);
     for (final x in [122.0, 205.0]) {
       canvas.drawRRect(
@@ -335,13 +341,14 @@ class PocketPainter extends CustomPainter {
         ..moveTo(146, 134 + red * 14)
         ..quadraticBezierTo(171, 160 - mood * 20, 196, 134 + red * 14),
       line
-        ..color = PocketColors.onDenim
+        ..color = colors.onPocket
         ..strokeWidth = 8,
     );
   }
 
   @override
-  bool shouldRepaint(PocketPainter old) => from != old.from || to != old.to;
+  bool shouldRepaint(PocketPainter old) =>
+      from != old.from || to != old.to || colors != old.colors;
 }
 
 class PocketGauge extends StatelessWidget {
@@ -419,13 +426,13 @@ class PocketGauge extends StatelessWidget {
                         Text(
                           'Budget se upar',
                           style: text.bodyLarge?.copyWith(
-                            color: PocketColors.alert,
+                            color: context.colors.alert,
                           ),
                         ),
                         CountingRupees(
                           s.overBy,
                           style: text.displayMedium?.copyWith(
-                            color: PocketColors.alert,
+                            color: context.colors.alert,
                           ),
                         ),
                       ],
@@ -464,14 +471,14 @@ class _Note extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: PocketColors.note,
+        color: context.colors.note,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Container(
         padding: const EdgeInsets.fromLTRB(14, 8, 14, 45),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: PocketColors.noteEdge, width: 2),
+          border: Border.all(color: context.colors.noteEdge, width: 2),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -486,7 +493,7 @@ class _Note extends StatelessWidget {
                     Text(
                       label,
                       style: text.bodyMedium?.copyWith(
-                        color: PocketColors.ink,
+                        color: context.colors.ink,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -497,7 +504,7 @@ class _Note extends StatelessWidget {
               amount,
               from: 0,
               style: text.displayLarge?.copyWith(
-                color: PocketColors.ink,
+                color: context.colors.ink,
                 height: 1,
               ),
             ),
@@ -515,18 +522,20 @@ class _Moth extends StatelessWidget {
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     tween: Tween(begin: 0, end: 1),
     duration: const Duration(milliseconds: 1800),
-    builder: (_, t, _) => CustomPaint(painter: _MothPainter(t)),
+    builder: (context, t, _) =>
+        CustomPaint(painter: _MothPainter(t, context.colors)),
   );
 }
 
 class _MothPainter extends CustomPainter {
-  const _MothPainter(this.t);
+  const _MothPainter(this.t, this.colors);
+  final Palette colors;
   final double t;
   @override
   void paint(Canvas canvas, Size size) {
     if (t == 0 || t == 1) return;
     final paint = Paint()
-      ..color = PocketColors.rivet.withValues(alpha: t > .75 ? (1 - t) * 4 : 1);
+      ..color = colors.rivet.withValues(alpha: t > .75 ? (1 - t) * 4 : 1);
     canvas.translate(
       size.width * (.1 + .8 * t) + math.sin(t * 14) * 8,
       size.height * (1 - t) + math.cos(t * 18) * 6,
@@ -544,10 +553,10 @@ class _MothPainter extends CustomPainter {
     }
     canvas.drawOval(
       Rect.fromCenter(center: Offset.zero, width: 3, height: 13),
-      Paint()..color = PocketColors.ink.withValues(alpha: paint.color.a),
+      Paint()..color = colors.ink.withValues(alpha: paint.color.a),
     );
   }
 
   @override
-  bool shouldRepaint(_MothPainter old) => t != old.t;
+  bool shouldRepaint(_MothPainter old) => t != old.t || colors != old.colors;
 }
