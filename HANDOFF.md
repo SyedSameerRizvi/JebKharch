@@ -2,21 +2,29 @@
 
 Newest entry on top. Every big update lands here (and in the branch's last commit message).
 
+## 18 Dec, midnight — Version 1.1.0 is on the public page (Claude)
+
+- https://jugaar.jebkharch-bot.workers.dev now has version **1.1.0 (build 2)**: welcome animation, Unbounded/Onest, no waving hands, no long dashes from Jebby. Page fonts and screenshots match.
+- For each new upload, raise the number after `+` in `pubspec.yaml`, or phones may not treat it as an update.
+- After a deploy of `site/`, Cloudflare serves a mix of old and new files for a few minutes. Wait, then check the page before sharing it.
+- Checked: page on desktop and phone size, the three downloads match the builds, the emulator file installs over the old version. Not checked: a real phone.
+
+---
+
 ## 18 Dec, night — New fonts, no waving hands (Claude)
 
-Local commit on `feat/pocket-ui`, not pushed, not on the public download page yet.
+Local commit on `feat/pocket-ui`, not pushed.
 
 - Headings and big numbers: **Unbounded**. Everything else: **Onest** (both open licence, files in `assets/fonts/`). The user picked them from rendered options; Baloo and Figtree are gone from the app.
 - Unbounded is very wide: titles use about 3/4 of the old sizes in `lib/theme.dart`. Check 360 dp before making anything bigger.
 - Removed every 👋, and the 📩 on the login form.
 - Jebby no longer uses long dashes: a rule in the prompt, and `tidyReply` in `worker/src/guard.js` turns any that slip through into commas. **Deployed.** Replies saved before this keep theirs.
-- `site/` still uses the old fonts and screenshots; change them together with the next APK.
 
 ---
 
 ## 18 Dec, night — Welcome animation on the login page (Claude)
 
-Local commit on `feat/pocket-ui`, not pushed, **not on the public download page yet** (waiting for the user's OK).
+Local commit on `feat/pocket-ui`, not pushed.
 
 - `lib/screens/account/welcome_screen.dart`: the loading pocket grows, coins drop in, a note pops out ("Assalam o alaikum, Jugaar"), then the same pocket flies to its place above the login form. 3.2 s; a tap skips it. Coming back to the page in the same run plays only the landing.
 - Faint coins and notes drift behind the form, and the pocket floats. This is the one page with endless motion (user's request); it stops when the page closes and is off with reduced motion.
