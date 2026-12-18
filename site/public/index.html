@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jugaar: make your pocket money last</title>
+<meta name="description" content="A month-end survival coach for university students in Pakistan. Download the Android app.">
+<meta name="theme-color" content="#17181C">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M8 8h48v36L32 58 8 44z' fill='%239DBEF5'/%3E%3Cpath d='M6 6h52v12H6z' fill='%236F97DB'/%3E%3Cpath d='M24 27v7M40 27v7M25 42q7 6 14 0' stroke='%2315203A' stroke-width='4' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:Baloo;src:url(BalooBhaijaan2.ttf);font-weight:400 800;font-display:swap}
+@font-face{font-family:Figtree;src:url(Figtree.ttf);font-weight:300 900;font-display:swap}
+:root{--ground:#17181C;--panel:#24262C;--line:#3A3D46;--text:#F4F2EC;--muted:#A9ABB3;--pocket:#9DBEF5;--shade:#6F97DB;--stitch:#FFB35C;--ink:#15203A}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--text);font:400 1.0625rem/1.6 Figtree,system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:48px 24px 64px}
+h1,h2{font-family:Baloo,Figtree,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(3.5rem,10vw,6rem);font-weight:800}
+h2{font-size:1.75rem;font-weight:700;margin-bottom:16px}
+p{margin:0 0 16px;max-width:60ch}
+a{color:var(--pocket)}
+a:focus-visible{outline:3px solid var(--stitch);outline-offset:4px;border-radius:8px}
+.top{display:grid;grid-template-columns:1.1fr 1fr;gap:56px;align-items:center}
+.lead{font-size:1.375rem;line-height:1.45;margin-top:8px}
+.get{display:inline-block;background:var(--stitch);color:var(--ink);font-weight:700;font-size:1.1875rem;text-decoration:none;padding:16px 32px;border-radius:999px;margin:8px 0 12px;transition:transform .15s}
+.get:hover{transform:translateY(-2px)}
+.get:active{transform:scale(.97)}
+.small{color:var(--muted);font-size:.9375rem}
+.shots{display:flex;gap:16px;justify-content:center}
+.shots img{flex:0 1 250px;min-width:0;max-width:250px;height:auto;border-radius:24px;border:1px solid var(--line)}
+.shots img:last-child{margin-top:40px}
+.pocket{background:var(--pocket);color:var(--ink);margin:72px 0 56px;border-radius:12px 12px 40px 40px;padding:0 32px 32px}
+.pocket::before{content:"";display:block;margin:0 -32px 28px;height:36px;background:repeating-linear-gradient(90deg,var(--stitch) 0 14px,transparent 14px 24px) 16px 50%/calc(100% - 32px) 3px no-repeat,var(--shade);border-radius:12px 12px 0 0}
+ol{margin:0;padding-left:1.4em}
+li{margin-bottom:8px;max-width:62ch}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:48px}
+ul{margin:0;padding-left:1.2em}
+footer{border-top:1px solid var(--line);margin-top:56px;padding-top:20px}
+@media(max-width:760px){main{padding-top:28px}.top,.two{grid-template-columns:1fr;gap:40px}.pocket{margin:56px 0 48px;padding:0 24px 28px}.pocket::before{margin:0 -24px 24px}}
+@media(prefers-reduced-motion:reduce){.get{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <section class="top">
+    <div>
+      <h1>Jugaar</h1>
+      <p class="lead">Batwa tells you where your money went. Jugaar tells you how to make it last.</p>
+      <p>A month-end survival coach for university students in Pakistan. It turns your pocket money into one number: what you can spend today.</p>
+      <a class="get" href="jugaar.apk" download>Download for Android</a>
+      <p class="small">APK, 20 MB. Works on most Android phones. No account needed.</p>
+    </div>
+    <div class="shots">
+      <img src="home.webp" width="780" height="1640" alt="Home screen: today's limit of Rs 1,214 on a note in a smiling denim pocket">
+      <img src="reminders.webp" width="780" height="1640" alt="Reminders screen: upcoming deadlines with the days left">
+    </div>
+  </section>
+
+  <section class="pocket">
+    <h2>How to install</h2>
+    <ol>
+      <li>Open this page on your Android phone and tap <strong>Download for Android</strong>.</li>
+      <li>Open the file. If Android asks, allow your browser to install apps.</li>
+      <li>Android may warn you because the app isn't from the Play Store. Choose to install anyway if you're happy to.</li>
+      <li>Tap <strong>Continue without an account</strong>, enter a monthly allowance and pick a few costs.</li>
+    </ol>
+  </section>
+
+  <section class="two">
+    <div>
+      <h2>Try this first</h2>
+      <ul>
+        <li>In Kharcha, add a movie ticket as a one-time cost and watch the daily limit drop.</li>
+        <li>On Home, open "Kuch lena hai? Pehle check karo" to test a price before you buy.</li>
+        <li>Ask Jebby "Kya cut karun?"</li>
+        <li>Set a reminder for a deadline.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Your data</h2>
+      <p>Your data lives on your phone. A backup is optional and locked with your password, so even we can't read it.</p>
+      <p>If you allow AI replies, your budget and recent messages go through our server to OpenAI to answer you. Your reminders are never sent.</p>
+    </div>
+  </section>
+
+  <footer class="small">
+    <p>Didn't install? Try the version for <a href="jugaar-old-phones.apk" download>older 32-bit phones</a> or the one for an <a href="jugaar-emulator.apk" download>Android emulator on a PC</a>.</p>
+    <p>Made by team BanaoExpress.</p>
+  </footer>
+</main>
+</body>
+</html>

@@ -2,6 +2,17 @@
 
 Newest entry on top. Every big update lands here (and in the branch's last commit message).
 
+## 18 Dec, late night — Live Worker and public download page (Claude)
+
+- The Worker with one-time costs is **deployed** (version `965fb56c`).
+- **Link for the judges: https://jugaar.jebkharch-bot.workers.dev** (files in `site/`, its own Cloudflare Worker named `jugaar`, no secrets). A judge said an APK is fine if it is reachable by a link.
+- It serves three APKs built with `--split-per-abi`: `jugaar.apk` (normal phones), `jugaar-old-phones.apk`, `jugaar-emulator.apk`. They are not in git. How to update: the comment in `site/wrangler.toml`.
+- **From now on always build with `--split-per-abi`.** These have a higher version code, so Android refuses a plain build on top of them.
+- The APKs are signed with the debug key of the PC that built them. Build updates on that same PC, or phones must uninstall first (and lose data that is not backed up).
+- Checked: page on desktop and phone size, all three downloads match the built files, the emulator file installs and opens. Not checked: install on a real phone from the link.
+
+---
+
 ## 18 Dec, late night — One-time costs (Claude)
 
 Local commit on `feat/pocket-ui`, not pushed.
@@ -10,7 +21,7 @@ Local commit on `feat/pocket-ui`, not pushed.
 - A one-time cost counts only in the month it was added, then leaves the totals by itself. The row stays in the database and the backup.
 - "Chora to", "Le lun?", "Kya cut karun?" and Jebby never suggest dropping one. Wording changed from "fixed" to "kharcha" where totals now include both.
 - **Database is version 4** (`categories.once`); the upgrade from version 3 is tested. An older app build that restores a newer backup would count one-time costs as monthly: update every phone.
-- **Worker changed but NOT deployed** (`one_time` in the guard and prompt). Until it is, Jebby may tell the user to cut a ticket they already bought.
+- Worker changed too (`one_time` in the guard and prompt), deployed later that night.
 - Left: adding a one-time cost from chat ("naya kharcha ... add kar" still makes a monthly one).
 
 ---
