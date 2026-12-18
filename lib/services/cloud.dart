@@ -11,6 +11,9 @@ const _key = String.fromEnvironment(
   defaultValue: 'sb_publishable_EQkTjNX5mvC9arwfhYRVMw_pb6AT5Uh',
 );
 
+/// Another phone changed the backup between our check and our upload.
+class BackupChanged implements Exception {}
+
 /// Sign-up with an email that already has a verified account.
 class AccountExists implements Exception {}
 
@@ -110,19 +113,33 @@ class Cloud {
           );
   }
 
-  /// Without [recovery] the stored one is kept.
-  Future<DateTime> upload(String payload, {String? recovery}) async => _time(
-    await _client
-        .from('backups')
-        .upsert({
-          'user_id': _auth.currentUser!.id,
-          'payload': payload,
-          'recovery': ?recovery,
-        })
-        .select('updated_at')
-        .single()
-        .timeout(_limit),
-  );
+  /// Replaces only the backup made at [expected] (null = there is none yet), so
+  /// two phones cannot overwrite each other unseen. Without [recovery] the
+  /// stored one is kept.
+  Future<DateTime> upload(
+    String payload, {
+    required DateTime? expected,
+    String? recovery,
+  }) async {
+    final table = _client.from('backups');
+    final row = {'payload': payload, 'recovery': ?recovery};
+    try {
+      final saved =
+          await (expected == null
+                  ? table.insert({'user_id': _auth.currentUser!.id, ...row})
+                  : table
+                        .update(row)
+                        .eq('user_id', _auth.currentUser!.id)
+                        .eq('updated_at', expected.toIso8601String()))
+              .select('updated_at')
+              .timeout(_limit);
+      if (saved.isEmpty) throw BackupChanged();
+      return _time(saved.first);
+    } on PostgrestException catch (e) {
+      if (e.code == '23505') throw BackupChanged(); // someone inserted first
+      rethrow;
+    }
+  }
 
   Future<void> deleteAccount() =>
       _client.rpc<void>('delete_account').timeout(_limit);

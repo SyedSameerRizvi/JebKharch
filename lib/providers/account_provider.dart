@@ -121,11 +121,13 @@ class AccountNotifier extends AsyncNotifier<String?> {
     // Open the old backup before changing anything, so a wrong recovery code
     // can be corrected and tried again.
     Map<String, Object?>? old;
+    DateTime? oldTime;
     if (recovery.trim().isNotEmpty) {
       final backup = await _cloud.download();
       final locked = backup?.recovery;
       if (backup == null || locked == null) throw WrongRecoveryCode();
       old = await openBackup(backup.payload, await unlockKey(locked, recovery));
+      oldTime = backup.time;
     }
     // Also on sign-up: Supabase keeps the first password if someone signs up
     // twice before verifying, and login must match the backup key.
@@ -134,8 +136,10 @@ class AccountNotifier extends AsyncNotifier<String?> {
     if (old != null) {
       await _cloud.upload(
         await sealBackup(old, keys.backup),
+        expected: oldTime,
         recovery: await lockKey(keys.backup, recovery), // same code still works
       );
+      await _db.deleteSetting('backup_recovery');
     }
     _verified = null;
     if (old == null) {
@@ -150,6 +154,10 @@ class AccountNotifier extends AsyncNotifier<String?> {
   Future<void> logIn(String email, String password) async {
     final keys = await deriveKeys(email, password);
     await _cloud.logIn(normalizeEmail(email), keys.login);
+    // An unsent code from a session with another password locks the wrong key.
+    if (await _db.getSetting('backup_key') != keys.backup) {
+      await _db.deleteSetting('backup_recovery');
+    }
     await _enter(keys);
   }
 
@@ -192,6 +200,7 @@ class AccountNotifier extends AsyncNotifier<String?> {
     final key = (await _db.getSetting('backup_key'))!;
     final time = await _cloud.upload(
       await sealBackup(await _db.exportData(), key),
+      expected: existing,
       recovery: await _db.getSetting('backup_recovery'),
     );
     // Sent once. Sending it again could undo a newer code from another phone.
@@ -326,6 +335,8 @@ String accountError(Object e) {
     AccountExists() => 'Is email ka account pehle se hai. Log in karo.',
     WrongRecoveryCode() =>
       'Recovery code ghalat hai. Check karo, ya khali chor do.',
+    BackupChanged() =>
+      'Another phone just backed up. Check Account and try again.',
     UnseenBackup() =>
       'Your account has a different backup. Restore it or back up first.',
     NoBackup() => 'Abhi koi backup nahi hai.',

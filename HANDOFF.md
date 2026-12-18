@@ -2,6 +2,15 @@
 
 Newest entry on top. Every big update lands here (and in the branch's last commit message).
 
+## 18 Dec — Follow-up to the Codex review (Claude)
+
+Both findings below are fixed and tested; `flutter analyze` clean, `flutter test` 89/89.
+
+- **Two phones backing up at once:** `Cloud.upload` now replaces only the backup version the app checked; otherwise it throws `BackupChanged`. Checked on the live database (rolled back). No server change was needed.
+- **Stale recovery code:** an unsent code is now dropped when logging in with a different password, or after a reset with a recovery code. It is **not** dropped in `restore()`, as Codex first proposed: after a reset to the same password that would discard the new code the user was just shown. Both cases have a test.
+
+---
+
 ## Codex review
 
 Reviewed the account diff against origin/Development-Branch in handoff order:
@@ -55,7 +64,7 @@ screen sizes are untested; this review is not merge approval.
 - No AI attribution in commits or the PR. Never commit secrets. The `sb_publishable_` key in `cloud.dart` is public by design.
 
 ### Checked so far
-- `flutter analyze` clean, `flutter test` 86/86, debug APK builds.
+- `flutter analyze` clean, `flutter test` 89/89, debug APK builds.
 - Live database, with two test users rolled back: nobody can read, change or create another user's backup; no access when logged out.
 - Emulator: sign-up with a real email, backup, the login screen and the account button were seen working.
 

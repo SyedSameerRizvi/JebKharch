@@ -27,6 +27,7 @@ class FakeCloud implements Cloud {
   DateTime? time;
   bool failSetSecret = false;
   bool offline = false;
+  void Function()? beforeUpload;
   int codesUsed = 0;
 
   @override
@@ -70,8 +71,14 @@ class FakeCloud implements Cloud {
   }
 
   @override
-  Future<DateTime> upload(String p, {String? recovery}) async {
+  Future<DateTime> upload(
+    String p, {
+    required DateTime? expected,
+    String? recovery,
+  }) async {
     if (offline) throw Exception('offline');
+    beforeUpload?.call();
+    if (expected != time) throw BackupChanged();
     this.recovery = recovery ?? this.recovery;
     payload = p;
     return time = (time ?? DateTime.utc(2026, 12, 19)).add(
@@ -276,6 +283,19 @@ void main() {
     expect(cloud.payload, isNot(before));
   });
 
+  test('a backup made by another phone mid-upload is not replaced', () async {
+    await addData();
+    await signUp();
+    final before = cloud.payload;
+    cloud.beforeUpload = () =>
+        cloud.time = cloud.time!.add(const Duration(seconds: 1));
+    await expectLater(
+      account().backUp(replace: true),
+      throwsA(isA<BackupChanged>()),
+    );
+    expect(cloud.payload, before);
+  });
+
   test('signing up twice before verifying uses the second password', () async {
     await account().signUp(mail, 'first password');
     await signUp();
@@ -390,6 +410,34 @@ void main() {
         expect(await db.getAllowance(), 25000);
       },
     );
+
+    test('reset to the same password: the new code shown works', () async {
+      await signUpAndLogOut();
+      await reset(pass, '');
+      final code = shownCode();
+      expect(await db.getAllowance(), 25000); // same key, so it restored
+      await account().backUp();
+      final key = (await db.getSetting('backup_key'))!;
+      expect(await unlockKey(cloud.recovery!, code), key);
+    });
+
+    test('an unsent code from an old password is never uploaded', () async {
+      await addData();
+      await signUp();
+      final code = shownCode();
+      cloud.offline = true;
+      await expectLater(account().backUp(), throwsException);
+      cloud.offline = false;
+      // Password changed on another phone; this session ended without a wipe.
+      final stale = await lockKey((await db.getSetting('backup_key'))!, code);
+      await db.setSetting('backup_recovery', stale);
+      final now = await deriveKeys(mail, 'changed elsewhere');
+      cloud.secrets[mail] = now.login;
+      cloud.recovery = await lockKey(now.backup, code);
+      await account().logIn(mail, 'changed elsewhere');
+      await account().backUp(replace: true);
+      expect(await unlockKey(cloud.recovery!, code), now.backup);
+    });
 
     test('a new code replaces the old one; a failed one does not', () async {
       await addData();
