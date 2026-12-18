@@ -39,41 +39,69 @@ class _Reminders extends RemindersNotifier {
   Future<List<Reminder>> build() async => [];
 }
 
-Widget _app({bool onboarded = true, int allowance = 0, List<Category> cats = const [], Cloud? cloud, bool loggedIn = false}) =>
-    ProviderScope(
-      overrides: [
-        onboardedProvider.overrideWith((ref) async => onboarded),
-        nicknameProvider.overrideWith((ref) async => null),
-        categoriesProvider.overrideWith(() => _Cats(cats)),
-        allowanceProvider.overrideWith(() => _Allowance(allowance)),
-        remindersProvider.overrideWith(_Reminders.new),
-        cloudProvider.overrideWithValue(cloud),
-        if (loggedIn) accountProvider.overrideWith(_LoggedIn.new),
-        backupCardHiddenProvider.overrideWith((ref) async => true),
-      ],
-      child: const JebKharchApp(),
-    );
+Widget _app({
+  bool onboarded = true,
+  int allowance = 0,
+  List<Category> cats = const [],
+  Cloud? cloud,
+  bool loggedIn = false,
+}) => ProviderScope(
+  overrides: [
+    onboardedProvider.overrideWith((ref) async => onboarded),
+    nicknameProvider.overrideWith((ref) async => null),
+    categoriesProvider.overrideWith(() => _Cats(cats)),
+    allowanceProvider.overrideWith(() => _Allowance(allowance)),
+    remindersProvider.overrideWith(_Reminders.new),
+    cloudProvider.overrideWithValue(cloud),
+    if (loggedIn) accountProvider.overrideWith(_LoggedIn.new),
+    backupCardHiddenProvider.overrideWith((ref) async => true),
+  ],
+  child: const JebKharchApp(),
+);
 
 void main() {
-  testWidgets('shell: 4 tabs, empty data does not crash, Ask the bot switches tab', (t) async {
-    await t.pumpWidget(_app());
-    await t.pumpAndSettle();
-    for (final l in ['Home', 'Kharcha', 'Reminders', 'Bot']) {
-      expect(find.text(l), findsWidgets);
-    }
-    expect(find.textContaining('Allowance set nahi hai'), findsWidgets);
-    expect(find.text('Koi deadline nahi abhi. Chill 😌'), findsOneWidget);
+  testWidgets(
+    'shell: 4 tabs, empty data does not crash, Ask the bot switches tab',
+    (t) async {
+      await t.pumpWidget(_app());
+      await t.pumpAndSettle();
+      for (final l in ['Home', 'Kharcha', 'Reminders', 'Bot']) {
+        expect(find.text(l), findsWidgets);
+      }
+      await t.scrollUntilVisible(
+        find.text('Allowance set nahi hai'),
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.textContaining('Allowance set nahi hai'), findsWidgets);
+      await t.scrollUntilVisible(
+        find.text('Koi deadline nahi abhi. Chill 😌'),
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Koi deadline nahi abhi. Chill 😌'), findsOneWidget);
 
-    await t.tap(find.text('Ask the bot'));
-    await t.pumpAndSettle();
-    expect(find.text('JebKharch Bot'), findsOneWidget);
-  });
+      await t.scrollUntilVisible(
+        find.text('Bot se poocho'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.tap(find.text('Bot se poocho'));
+      await t.pumpAndSettle();
+      expect(find.text('JebKharch Bot'), findsOneWidget);
+    },
+  );
 
   testWidgets('every tab opens the account page', (t) async {
     await t.pumpWidget(_app(cloud: _LoggedOut()));
     await t.pumpAndSettle();
     for (final tab in ['Home', 'Kharcha', 'Reminders', 'Bot']) {
-      await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(tab)));
+      await t.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text(tab),
+        ),
+      );
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('Account').hitTestable());
       await t.pumpAndSettle();
@@ -84,13 +112,26 @@ void main() {
   });
 
   testWidgets('home shows total, % and free money', (t) async {
-    await t.pumpWidget(_app(
-      allowance: 25000,
-      cats: [Category(name: 'Netflix', monthlyCost: 5000, createdAt: DateTime(2026))],
-    ));
+    await t.pumpWidget(
+      _app(
+        allowance: 25000,
+        cats: [
+          Category(
+            name: 'Netflix',
+            monthlyCost: 5000,
+            createdAt: DateTime(2026),
+          ),
+        ],
+      ),
+    );
     await t.pumpAndSettle();
-    expect(find.text('20% of Rs 25,000 allowance'), findsOneWidget);
-    expect(find.textContaining('Free: Rs 20,000'), findsOneWidget);
+    await t.scrollUntilVisible(
+      find.text('Rs 5,000 fixed'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Rs 5,000 fixed'), findsOneWidget);
+    expect(find.text('Rs 20,000 free'), findsOneWidget);
   });
 
   testWidgets('fresh phone: login first, setup after skipping', (t) async {
@@ -107,7 +148,9 @@ void main() {
   });
 
   testWidgets('logged in without data: setup offers the email name', (t) async {
-    await t.pumpWidget(_app(onboarded: false, cloud: _LoggedOut(), loggedIn: true));
+    await t.pumpWidget(
+      _app(onboarded: false, cloud: _LoggedOut(), loggedIn: true),
+    );
     await t.pumpAndSettle();
     expect(find.text('Monthly allowance'), findsOneWidget);
     expect(find.text("Leave empty and we'll call you Bilal."), findsOneWidget);
@@ -118,7 +161,12 @@ void main() {
     await t.pumpWidget(_app(cloud: _LoggedOut(), loggedIn: true));
     await t.pumpAndSettle();
     expect(find.textContaining('alaikum Bilal'), findsOneWidget);
-    await t.tap(find.text('Ask the bot'));
+    await t.scrollUntilVisible(
+      find.text('Bot se poocho'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await t.tap(find.text('Bot se poocho'));
     await t.pumpAndSettle();
     expect(find.textContaining('alaikum Bilal'), findsOneWidget);
   });
@@ -138,10 +186,18 @@ void main() {
     t.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(t.view.reset);
     addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
-    await t.pumpWidget(_app(
-      allowance: 25000,
-      cats: [Category(name: 'Netflix', monthlyCost: 30000, createdAt: DateTime(2026))],
-    ));
+    await t.pumpWidget(
+      _app(
+        allowance: 25000,
+        cats: [
+          Category(
+            name: 'Netflix',
+            monthlyCost: 30000,
+            createdAt: DateTime(2026),
+          ),
+        ],
+      ),
+    );
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
   });

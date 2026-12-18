@@ -4,6 +4,23 @@ import 'snapshot.dart';
 final _reminderAsk = RegExp(r'yaad|remind|alarm|notif');
 final _deadlineAsk = RegExp(r'deadline|\bdue\b|assignment');
 
+/// Shared category match for the offline answer and local comparison tiles.
+Category? matchingCost(BotSnapshot s, String message) {
+  final m = message.toLowerCase();
+  return s.categories.where((c) {
+    final word = c.name.trim().toLowerCase().split(' ').first;
+    return word.isNotEmpty && m.contains(word);
+  }).firstOrNull;
+}
+
+Category? comparisonCost(BotSnapshot s, String message) =>
+    RegExp(
+      r'\b(rakh\w*|chor\w*|chhor\w*|drop|keep|cut|cancel)\b',
+      caseSensitive: false,
+    ).hasMatch(message)
+    ? matchingCost(s, message)
+    : null;
+
 /// Offline / error / timeout reply (AGENTS.md 7.3). Scripted, local, and
 /// built only from snapshot numbers, so airplane mode still gives real advice.
 String fallbackReply(BotSnapshot s, String message) {
@@ -25,10 +42,7 @@ String fallbackReply(BotSnapshot s, String message) {
   }
 
   final parts = <String>[];
-  final hit = s.categories.where((c) {
-    final word = c.name.trim().toLowerCase().split(' ').first;
-    return word.isNotEmpty && m.contains(word); // '' would match everything
-  }).firstOrNull;
+  final hit = matchingCost(s, message);
 
   if (hit != null) {
     final pct = s.pctOf(hit.monthlyCost);
@@ -49,13 +63,21 @@ String fallbackReply(BotSnapshot s, String message) {
     );
   } else {
     final top = s.categories.first;
-    parts.add('Fixed kharchay total ${formatRs(s.total)}, sab se bara ${top.name} (${formatRs(top.monthlyCost)}).');
+    parts.add(
+      'Fixed kharchay total ${formatRs(s.total)}, sab se bara ${top.name} (${formatRs(top.monthlyCost)}).',
+    );
     if (s.allowance == 0) {
-      parts.add('Apna monthly allowance set kar de, phir daily limit bataunga.');
+      parts.add(
+        'Apna monthly allowance set kar de, phir daily limit bataunga.',
+      );
     } else if (s.overBy > 0) {
-      parts.add('Bhai tu allowance se ${formatRs(s.overBy)} upar hai 💀 Kuch cut karna paray ga, ${top.name} se shuru kar.');
+      parts.add(
+        'Bhai tu allowance se ${formatRs(s.overBy)} upar hai 💀 Kuch cut karna paray ga, ${top.name} se shuru kar.',
+      );
     } else {
-      parts.add('Bacha ${formatRs(s.free)}, yani ${formatRs(s.dailyLimit)}/day max till month-end. Lock in 🔒');
+      parts.add(
+        'Bacha ${formatRs(s.free)}, yani ${formatRs(s.dailyLimit)}/day max till month-end. Lock in 🔒',
+      );
     }
   }
   return parts.join(' ');

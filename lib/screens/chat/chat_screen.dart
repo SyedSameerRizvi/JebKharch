@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,8 +13,9 @@ import '../../providers/reminders_provider.dart';
 import '../account/account_screen.dart';
 import '../categories/categories_screen.dart';
 import '../privacy/privacy_screen.dart';
-import 'budget_summary.dart';
-import 'pocket_avatar.dart';
+import '../../theme.dart';
+import '../../widgets/pocket.dart';
+import '../../bot/fallback.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key});
@@ -23,6 +27,7 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
+  ({int keep, int drop, String budget})? _comparison;
 
   @override
   void dispose() {
@@ -43,6 +48,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       await ref.read(botConsentProvider.notifier).set(yes);
       if (!mounted || chat.waiting) return;
     }
+    final snapshot = ref.read(snapshotProvider).value;
+    final cost = snapshot == null ? null : comparisonCost(snapshot, text);
+    setState(
+      () => _comparison = cost == null || snapshot!.allowance == 0
+          ? null
+          : (
+              keep: snapshot.dailyLimit,
+              drop: snapshot.dailyIfDropped(cost),
+              budget: jsonEncode(snapshot.toJson()),
+            ),
+    );
     ref.invalidate(snapshotProvider);
     chat.send(text);
     if (suggestion == null) _input.clear();
@@ -87,6 +103,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final messages = ref.watch(chatProvider);
     final waiting = ref.read(chatProvider.notifier).waiting;
     final snapshot = ref.watch(snapshotProvider);
+    if (_comparison != null &&
+        snapshot.value != null &&
+        _comparison!.budget != jsonEncode(snapshot.value!.toJson())) {
+      _comparison = null;
+    }
     final name = ref.watch(displayNameProvider);
     final local =
         ref.watch(botServiceProvider).url.isEmpty ||
@@ -103,9 +124,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         toolbarHeight: 76,
         title: Row(
           children: [
-            CustomPaint(
-              size: const Size.square(40),
-              painter: PocketAvatar(colors.primary, colors.onPrimary),
+            SizedBox(
+              width: 54,
+              child: Pocket(
+                mood: snapshot.value == null
+                    ? PocketMood.waiting
+                    : pocketMood(snapshot.value!),
+                waiting: waiting,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -140,6 +166,33 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           ),
           const AccountButton(),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(54),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    (snapshot.value?.overBy ?? 0) > 0
+                        ? 'Budget se upar'
+                        : 'Aaj ka limit',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+                if (snapshot.value case final s?)
+                  Flexible(
+                    child: CountingRupees(
+                      s.overBy > 0 ? s.overBy : s.dailyLimit,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        color: s.overBy > 0 ? colors.error : colors.onSurface,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
       body: SafeArea(
         top: false,
@@ -159,7 +212,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     final chat = ref.read(chatProvider.notifier);
                     return _ConfirmCard(
                       summary: pending.summary,
-                      onConfirm: waiting ? null : chat.confirm,
+                      onConfirm: waiting
+                          ? null
+                          : () {
+                              HapticFeedback.lightImpact();
+                              chat.confirm();
+                            },
                       onCancel: waiting ? null : chat.cancel,
                     );
                   }
@@ -205,6 +263,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         text: message.content,
                         mine: message.role == 'user',
                       ),
+                      if (_comparison != null &&
+                          !waiting &&
+                          i == messages.length - 1 &&
+                          message.role == 'assistant' &&
+                          !message.local)
+                        _Comparison(
+                          keep: _comparison!.keep,
+                          drop: _comparison!.drop,
+                        ),
                     ],
                   );
                 },
@@ -332,8 +399,14 @@ class _Bubble extends StatelessWidget {
           tween: Tween(begin: 0, end: 1),
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
-              : const Duration(milliseconds: 170),
-          builder: (_, value, child) => Opacity(opacity: value, child: child),
+              : const Duration(milliseconds: 200),
+          builder: (_, value, child) => Opacity(
+            opacity: value,
+            child: Transform.translate(
+              offset: Offset(0, 8 * (1 - value)),
+              child: child,
+            ),
+          ),
           child: Container(
             constraints: BoxConstraints(
               maxWidth: MediaQuery.sizeOf(context).width * (mine ? .80 : .87),
@@ -343,7 +416,7 @@ class _Bubble extends StatelessWidget {
                 ? const EdgeInsets.symmetric(horizontal: 16, vertical: 13)
                 : const EdgeInsets.symmetric(vertical: 6),
             decoration: BoxDecoration(
-              color: mine ? colors.secondaryContainer : Colors.transparent,
+              color: mine ? colors.primary : Colors.transparent,
               borderRadius: BorderRadius.only(
                 topLeft: round,
                 topRight: round,
@@ -362,8 +435,11 @@ class _Bubble extends StatelessWidget {
                   ),
                 Text(
                   text,
-                  style: Theme.of(context).textTheme.bodyLarge
-                      ?.copyWith(color: colors.onSurface, height: 1.4),
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: mine ? colors.onPrimary : colors.onSurface,
+                    fontSize: 17,
+                    height: 1.4,
+                  ),
                 ),
               ],
             ),
@@ -390,6 +466,7 @@ class _ConfirmCard extends StatelessWidget {
     final theme = Theme.of(context);
     const size = Size(104, 48);
     return Card(
+      color: PocketColors.note,
       margin: const EdgeInsets.symmetric(vertical: 6),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -399,7 +476,7 @@ class _ConfirmCard extends StatelessWidget {
             Text(
               'Monthly kharcha',
               style: theme.textTheme.labelLarge?.copyWith(
-                color: theme.colorScheme.primary,
+                color: PocketColors.ink,
               ),
             ),
             const SizedBox(height: 6),
@@ -407,6 +484,7 @@ class _ConfirmCard extends StatelessWidget {
               summary,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
+                color: PocketColors.ink,
               ),
             ),
             const SizedBox(height: 16),
@@ -418,13 +496,17 @@ class _ConfirmCard extends StatelessWidget {
                 TextButton(
                   style: TextButton.styleFrom(
                     minimumSize: size,
-                    foregroundColor: theme.colorScheme.onSurfaceVariant,
+                    foregroundColor: PocketColors.ink,
                   ),
                   onPressed: onCancel,
                   child: const Text('Cancel'),
                 ),
                 FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: size),
+                  style: FilledButton.styleFrom(
+                    minimumSize: size,
+                    backgroundColor: PocketColors.ink,
+                    foregroundColor: PocketColors.mint,
+                  ),
                   onPressed: onConfirm,
                   child: const Text('Confirm'),
                 ),
@@ -457,8 +539,6 @@ class _Intro extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        BudgetSummary(snapshot: s),
-
         _Bubble(text: greeting(s, nickname: name)),
         if (showPrompts) ...[
           const SizedBox(height: 24),
@@ -503,6 +583,64 @@ class _Intro extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _Comparison extends StatelessWidget {
+  const _Comparison({required this.keep, required this.drop});
+  final int keep, drop;
+  @override
+  Widget build(BuildContext context) {
+    Widget tile(String label, int amount, bool note) => Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: note ? PocketColors.note : PocketColors.panel,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              color: note ? PocketColors.ink : PocketColors.muted,
+            ),
+          ),
+          CountingRupees(
+            amount,
+            style: Theme.of(context).textTheme.headlineMedium
+                ?.copyWith(color: note ? PocketColors.ink : PocketColors.text),
+          ),
+          Text(
+            'per day',
+            style: TextStyle(
+              color: note ? PocketColors.ink : PocketColors.muted,
+            ),
+          ),
+        ],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: LayoutBuilder(
+        builder: (context, c) => MediaQuery.textScalerOf(context).scale(16) > 24
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  tile('Rakho', keep, false),
+                  const SizedBox(height: 10),
+                  tile('Chor do', drop, true),
+                ],
+              )
+            : Row(
+                children: [
+                  Expanded(child: tile('Rakho', keep, false)),
+                  const SizedBox(width: 10),
+                  Expanded(child: tile('Chor do', drop, true)),
+                ],
+              ),
+      ),
     );
   }
 }

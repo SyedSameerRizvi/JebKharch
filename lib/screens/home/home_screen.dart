@@ -87,7 +87,12 @@ class _HomeState extends ConsumerState<HomeScreen> {
                   style: text.bodyLarge?.copyWith(color: PocketColors.muted),
                 ),
                 const SizedBox(height: 22),
-                PocketGauge(snapshot: s),
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 390),
+                    child: PocketGauge(snapshot: s),
+                  ),
+                ),
                 if (s.allowance == 0) ...[
                   Text('Allowance set nahi hai', style: text.titleLarge),
                   FilledButton(
