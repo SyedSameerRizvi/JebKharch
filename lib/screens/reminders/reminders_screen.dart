@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,7 +31,7 @@ class RemindersScreen extends ConsumerWidget {
       body: TabReveal(
         tab: 2,
         child: reminders.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const PocketLoader(),
           error: (e, _) => const Center(
             child: Text('Reminders load nahi hue. App restart karo.'),
           ),
@@ -54,6 +56,7 @@ class RemindersScreen extends ConsumerWidget {
                       i + 1,
                       child: _ReminderTile(
                         reminder: r,
+                        index: i,
                         status: statusOf(r, now),
                       ),
                     ),
@@ -139,8 +142,8 @@ class _Header extends ConsumerWidget {
                   when.endsWith('din') ? '$when mein' : when,
                   style: text.headlineMedium?.copyWith(
                     color: when == 'Late'
-                        ? PocketColors.coral
-                        : PocketColors.mint,
+                        ? PocketColors.alert
+                        : PocketColors.denim,
                   ),
                 ),
               ],
@@ -155,7 +158,12 @@ class _Header extends ConsumerWidget {
 }
 
 class _ReminderTile extends ConsumerStatefulWidget {
-  const _ReminderTile({required this.reminder, required this.status});
+  const _ReminderTile({
+    required this.reminder,
+    required this.status,
+    required this.index,
+  });
+  final int index;
   final Reminder reminder;
   final ReminderStatus status;
   @override
@@ -211,7 +219,7 @@ class _ReminderTileState extends ConsumerState<_ReminderTile> {
               child: Row(
                 children: [
                   if (!r.done) ...[
-                    DateTile(due: r.dueAt),
+                    FlipIn(widget.index, child: DateTile(due: r.dueAt)),
                     const SizedBox(width: 14),
                   ],
                   Expanded(
@@ -277,7 +285,7 @@ class _DoneButton extends StatelessWidget {
         tween: Tween(end: done ? 1 : 0),
         duration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
-            : const Duration(milliseconds: 220),
+            : const Duration(milliseconds: 420),
         curve: Curves.easeOut,
         builder: (_, t, _) =>
             CustomPaint(size: const Size.square(36), painter: _CheckPainter(t)),
@@ -301,10 +309,26 @@ class _CheckPainter extends CustomPainter {
         ..strokeWidth = 2,
     );
     if (t == 0) return;
+    // Threads fly off as it pops; gone again once it is at rest.
+    if (t < 1) {
+      final thread = Paint()
+        ..color = PocketColors.rivet.withValues(alpha: 1 - t)
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round;
+      for (var i = 0; i < 8; i++) {
+        final way = Offset.fromDirection(i * math.pi / 4);
+        final from = size.width * (.5 + .35 * t);
+        canvas.drawLine(
+          centre + way * from,
+          centre + way * (from + 7 * (1 - t)),
+          thread,
+        );
+      }
+    }
     canvas.drawCircle(
       centre,
-      size.width / 2 * t,
-      Paint()..color = PocketColors.deepMint,
+      size.width / 2 * (t < .6 ? t / .6 * 1.12 : 1.12 - .12 * (t - .6) / .4),
+      Paint()..color = PocketColors.denim,
     );
     final check = Path()
       ..moveTo(size.width * .29, size.height * .52)
@@ -314,7 +338,7 @@ class _CheckPainter extends CustomPainter {
     canvas.drawPath(
       line.extractPath(0, line.length * t),
       Paint()
-        ..color = PocketColors.ink
+        ..color = PocketColors.onDenim
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3
         ..strokeCap = StrokeCap.round

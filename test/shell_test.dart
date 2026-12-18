@@ -65,7 +65,7 @@ void main() {
     (t) async {
       await t.pumpWidget(_app());
       await t.pumpAndSettle();
-      for (final l in ['Home', 'Kharcha', 'Reminders', 'Bot']) {
+      for (final l in ['Home', 'Kharcha', 'Reminders', 'Jebby']) {
         expect(find.text(l), findsWidgets);
       }
       await t.scrollUntilVisible(
@@ -82,20 +82,20 @@ void main() {
       expect(find.text('Koi deadline nahi abhi. Chill 😌'), findsOneWidget);
 
       await t.scrollUntilVisible(
-        find.text('Bot se poocho'),
+        find.text('Jebby se poocho'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      await t.tap(find.text('Bot se poocho'));
+      await t.tap(find.text('Jebby se poocho'));
       await t.pumpAndSettle();
-      expect(find.text('JebKharch Bot'), findsOneWidget);
+      expect(find.text('Ask Jebby'), findsOneWidget);
     },
   );
 
   testWidgets('every tab opens the account page', (t) async {
     await t.pumpWidget(_app(cloud: _LoggedOut()));
     await t.pumpAndSettle();
-    for (final tab in ['Home', 'Kharcha', 'Reminders', 'Bot']) {
+    for (final tab in ['Home', 'Kharcha', 'Reminders', 'Jebby']) {
       await t.tap(
         find.descendant(
           of: find.byType(NavigationBar),
@@ -162,12 +162,12 @@ void main() {
     await t.pumpAndSettle();
     expect(find.textContaining('alaikum Bilal'), findsOneWidget);
     await t.scrollUntilVisible(
-      find.text('Bot se poocho'),
+      find.text('Jebby se poocho'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     await t.pumpAndSettle();
-    await t.tap(find.text('Bot se poocho'));
+    await t.tap(find.text('Jebby se poocho'));
     await t.pumpAndSettle();
     expect(find.textContaining('alaikum Bilal'), findsOneWidget);
   });

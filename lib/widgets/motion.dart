@@ -1,7 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../screens/shell.dart' show tabProvider;
+import '../theme.dart';
+import 'pocket.dart';
 
 /// Runs the entrance of a tab each time it is opened. Its [Rise] children glide
 /// in one after another. Tabs stay mounted, so this is driven by [tabProvider].
@@ -17,9 +21,12 @@ class _TabRevealState extends ConsumerState<TabReveal>
     with SingleTickerProviderStateMixin {
   late final _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 650),
+    duration: const Duration(milliseconds: 800),
   );
   bool _started = false;
+
+  /// The side the tab comes from: 1 right, -1 left, 0 straight up.
+  int _side = 0;
 
   void _play() => MediaQuery.disableAnimationsOf(context)
       ? _c.value = 1
@@ -42,49 +49,185 @@ class _TabRevealState extends ConsumerState<TabReveal>
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(tabProvider, (_, now) {
-      if (now == widget.tab) _play();
+    ref.listen(tabProvider, (before, now) {
+      if (now != widget.tab) return;
+      setState(() => _side = (now - (before ?? now)).sign);
+      _play();
     });
-    return _RevealScope(animation: _c, child: widget.child);
+    return _RevealScope(animation: _c, side: _side, child: widget.child);
   }
 }
 
 class _RevealScope extends InheritedWidget {
-  const _RevealScope({required this.animation, required super.child});
+  const _RevealScope({
+    required this.animation,
+    required this.side,
+    required super.child,
+  });
   final Animation<double> animation;
+  final int side;
   @override
-  bool updateShouldNotify(_RevealScope old) => animation != old.animation;
+  bool updateShouldNotify(_RevealScope old) =>
+      animation != old.animation || side != old.side;
 }
 
-/// Fades and glides in as number [order] of the surrounding [TabReveal].
+/// Fades and glides in as number [order] of the surrounding [TabReveal], from
+/// the side the user came from.
 class Rise extends StatelessWidget {
-  const Rise(this.order, {super.key, required this.child});
+  const Rise(
+    this.order, {
+    super.key,
+    this.lift = 18,
+    this.turn = 0,
+    required this.child,
+  });
   final int order;
+
+  /// How far below it starts, and how far it is turned (radians).
+  final double lift, turn;
   final Widget child;
   @override
   Widget build(BuildContext context) {
-    final all = context
-        .dependOnInheritedWidgetOfExactType<_RevealScope>()
-        ?.animation;
-    if (all == null) return child;
-    final start = order.clamp(0, 6) * .08;
-    final a = all.drive(
-      CurveTween(
-        curve: Interval(start, start + .5, curve: Curves.easeOutCubic),
-      ),
+    final scope = context.dependOnInheritedWidgetOfExactType<_RevealScope>();
+    if (scope == null) return child;
+    final start = order.clamp(0, 6) * .07;
+    Animation<double> part(Curve curve) => scope.animation.drive(
+      CurveTween(curve: Interval(start, start + .55, curve: curve)),
     );
+    // Settles with a small overshoot.
+    final move = part(const Cubic(.2, 1.25, .4, 1));
     return FadeTransition(
-      opacity: a,
+      opacity: part(Curves.easeOut),
       child: AnimatedBuilder(
-        animation: a,
-        builder: (_, child) => Transform.translate(
-          offset: Offset(0, 28 * (1 - a.value)),
-          child: child,
-        ),
+        animation: move,
+        builder: (_, child) {
+          final left = 1 - move.value;
+          return Transform.translate(
+            offset: Offset(34.0 * scope.side * left, lift * left),
+            child: turn == 0
+                ? child
+                : Transform.rotate(angle: turn * left, child: child),
+          );
+        },
         child: child,
       ),
     );
   }
+}
+
+/// Flips over like a page of a desk calendar, with the [Rise] of [order].
+class FlipIn extends StatelessWidget {
+  const FlipIn(this.order, {super.key, required this.child});
+  final int order;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<_RevealScope>();
+    if (scope == null) return child;
+    final start = .12 + order.clamp(0, 6) * .07;
+    final a = scope.animation.drive(
+      CurveTween(
+        curve: Interval(start, start + .45, curve: Curves.easeOutBack),
+      ),
+    );
+    return AnimatedBuilder(
+      animation: a,
+      builder: (_, child) => Transform(
+        alignment: Alignment.topCenter,
+        transform: Matrix4.identity()
+          ..setEntry(3, 2, .004)
+          ..rotateX((1 - a.value) * 1.5),
+        child: child,
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Loading: coins drop into the pocket, and it bounces as each one lands.
+class PocketLoader extends StatefulWidget {
+  const PocketLoader({super.key});
+  @override
+  State<PocketLoader> createState() => _PocketLoaderState();
+}
+
+class _PocketLoaderState extends State<PocketLoader>
+    with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    MediaQuery.disableAnimationsOf(context) ? _c.stop() : _c.repeat();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Loading',
+    child: Center(
+      // As wide as the pocket on the splash screen, so it seems to wake up.
+      child: SizedBox(
+        width: 157,
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (_, pocket) {
+            final t = _c.value;
+            // The coin lands at .62, then the pocket gives and springs back.
+            final hit = t < .62 || !_c.isAnimating
+                ? 0.0
+                : math.sin((t - .62) / .38 * math.pi * 2) * (1 - t) * .16;
+            return CustomPaint(
+              painter: _c.isAnimating ? _CoinPainter(t / .62) : null,
+              child: Transform.scale(
+                scaleX: 1 + hit,
+                scaleY: 1 - hit,
+                alignment: Alignment.bottomCenter,
+                child: pocket,
+              ),
+            );
+          },
+          child: const ExcludeSemantics(child: Pocket()),
+        ),
+      ),
+    ),
+  );
+}
+
+/// One coin falling from above, turning as it goes, into the pocket.
+class _CoinPainter extends CustomPainter {
+  const _CoinPainter(this.t);
+  final double t;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (t >= 1) return;
+    final centre = Offset(size.width / 2, -110 + 135 * t * t);
+    final face = Rect.fromCenter(
+      center: centre,
+      width: 6 + 24 * math.cos(t * math.pi * 2).abs(),
+      height: 30,
+    );
+    canvas
+      ..drawOval(face, Paint()..color = PocketColors.panel)
+      ..drawOval(
+        face.deflate(1.5),
+        Paint()
+          ..color = PocketColors.rivet
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_CoinPainter old) => t != old.t;
 }
 
 /// Gives a little under the finger. Only watches the touch: the child keeps its

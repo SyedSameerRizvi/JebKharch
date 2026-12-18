@@ -30,7 +30,7 @@ void main() {
             ),
             bottomNavigationBar: NavigationBar(
               destinations: [
-                for (final label in ['Home', 'Kharcha', 'Reminders', 'Bot'])
+                for (final label in ['Home', 'Kharcha', 'Reminders', 'Jebby'])
                   NavigationDestination(
                     icon: const Icon(Icons.home),
                     label: label,
@@ -43,7 +43,7 @@ void main() {
     );
     expect(
       Theme.of(tester.element(find.byType(Card))).brightness,
-      Brightness.dark,
+      Brightness.light,
     );
     expect(tester.takeException(), isNull);
   });

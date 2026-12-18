@@ -7,6 +7,7 @@ import '../../providers/categories_provider.dart' show nicknameProvider;
 import '../../providers/reminders_provider.dart' show databaseProvider;
 import '../privacy/privacy_screen.dart';
 import '../shell.dart' show tabProvider;
+import '../../widgets/motion.dart';
 import 'auth_form.dart';
 import 'recovery_code_screen.dart';
 
@@ -35,7 +36,7 @@ class AccountScreen extends ConsumerWidget {
             .watch(accountProvider)
             .when(
               skipLoadingOnReload: true,
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => const PocketLoader(),
               error: (e, _) => Center(child: Text(accountError(e))),
               data: (email) => email == null
                   ? AuthForm(logIn: logIn)
@@ -64,7 +65,7 @@ class WelcomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
     appBar: AppBar(
-      title: const Text('JebKharch'),
+      title: const Text('Jugaar'),
       actions: const [_PrivacyButton()],
     ),
     body: const SafeArea(child: AuthForm(logIn: true)),

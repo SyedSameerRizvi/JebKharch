@@ -92,9 +92,9 @@ export function allowedNumbers(snap, texts = []) {
 
 const BANNED = [
   ["hindi", /\b(dhanyavaa?d|dhanyawaa?d|aavashyak|avashyak|kripya|shubh|namaste)\b/i],
-  ["reminder", /\breminder\b[^.!?\n]{0,25}?\b(set|laga|add|schedule)\w*\s*(kar\s*)?(diya|dia|di|dya)\b|\bmaine\b[^.!?\n]*\byaad\b|\bI(?:'ve|’ve| have) (?:set|added|scheduled)\b/i],
+  ["reminder", /\breminder\b[^.!?\n]{0,25}?\b(set|laga|add|schedule)\w*\s*(kar\s*)?(diya|dia|di|dya)\b|\bmaine\b[^.!?\n]*\byaad\b|\breminder(?: is| has been|['’]s) (?:now )?(?:set|added|scheduled)\b|\breminder set\s*(?:[!.,✅👍]|$)|\bI(?:['’]ve| have|['’]ll| will)? (?:just |already )?(?:set|added|scheduled|remind)\b/i],
   // Claims of a write ("add kar diya", "add ho gaya", "I've saved"); imperatives ("add kar de") pass.
-  ["expense_claim", /\b(add|save|update|change|daal|dal|jor|jod)\s*(?:k[a]?r\s*)?(diya|dia|di|diye|kardiya|krdiya|krdia)\b|\b(ho\s*gaya|hogaya)\s+add\b|\badd\s+ho\s*(gaya|gya|gayi|gyi)\b|\bmaine\b[^.!?\n]{0,30}\b(add|daal|dal|jor|jod)\b|\bI(?:'ve|’ve| have) (added|saved|updated)\b/i],
+  ["expense_claim", /\b(add|save|update|change|daal|dal|jor|jod)\s*(?:k[a]?r\s*)?(diya|dia|di|diye|kardiya|krdiya|krdia)\b|\b(ho\s*gaya|hogaya)\s+add\b|\badd\s+ho\s*(gaya|gya|gayi|gyi)\b|\bmaine\b[^.!?\n]{0,30}\b(add|daal|dal|jor|jod)\b|\bI(?:['’]ve| have|['’]ll| will)? (?:just |already )?(?:added|add|saved|save|updated|update)\b|\b(?:is|has been|it['’]s) (?:now )?(?:added|saved|updated)\b/i],
   ["snapshot", /snapshot/i],
   ["markdown", /^\s*#{1,6}\s|\*\*|^\s*[-*•]\s|^\s*\d+[.)]\s/m],
   ["slop", /\bas an ai\b|great question|i hope this helps|\bit[’']?s important to\b|\bremember that\b|\bin conclusion\b|\bfeel free\b/i],
@@ -117,10 +117,13 @@ const REFUSED = new RegExp(
 const pushesInvesting = (reply) =>
   INVEST_TOPIC.test(reply) && INVEST_PUSH.test(reply.replace(REFUSED, " "));
 
+// Bold marks are only styling: drop them instead of throwing the reply away.
+export const tidyReply = (reply) => String(reply).replace(/\*\*|__/g, "").trim();
+
 // Returns null if the reply is safe to show, else a short reason code.
 export function checkReply(reply, snap, texts = []) {
   if (typeof reply !== "string" || !reply.trim()) return "empty";
-  if (reply.length > 400) return "length";
+  if (reply.length > 500) return "length";
   for (const [code, re] of BANNED) if (re.test(reply)) return code;
   if (pushesInvesting(reply)) return "invest";
   const { nums, pcts } = allowedNumbers(snap, texts);
@@ -133,7 +136,7 @@ export function checkReply(reply, snap, texts = []) {
 // One-line correction sent with the single retry.
 export const NUDGE = {
   empty: "Your last reply was empty. Answer the user.",
-  length: "Too long. Reply in at most 60 words, 1 to 3 sentences.",
+  length: "Too long. Reply in at most 55 words, 2 to 4 short sentences.",
   hindi: "Use Urdu/Karachi words, never Hindi-only words.",
   invest: "Never tell them to buy, hold or put money into crypto, stocks or betting, and never mention profit. Only quote its cost if it is in their data, then steer back to their budget.",
   reminder: "You cannot set reminders. Tell them to add it in the Reminders tab; never say you set one.",

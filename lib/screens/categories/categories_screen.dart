@@ -27,7 +27,7 @@ class CategoriesScreen extends ConsumerWidget {
       body: TabReveal(
         tab: 1,
         child: categories.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const PocketLoader(),
           error: (e, _) => const Center(
             child: Text('Kharcha load nahi hua. App restart karo.'),
           ),
@@ -47,6 +47,8 @@ class CategoriesScreen extends ConsumerWidget {
                     header: Rise(0, child: _Header(s: s)),
                     row: (c, i) => Rise(
                       i + 1,
+                      lift: 150,
+                      turn: i.isEven ? -.16 : .16,
                       child: _Slip(
                         category: c,
                         index: i,
@@ -95,7 +97,7 @@ class _Header extends ConsumerWidget {
                 ? '${formatRs(s.overBy)} over budget'
                 : '${formatRs(s.free)} free · ${formatRs(s.dailyLimit)}/day till month-end',
             style: text.bodyMedium?.copyWith(
-              color: s.overBy > 0 ? PocketColors.coral : PocketColors.muted,
+              color: s.overBy > 0 ? PocketColors.alert : PocketColors.muted,
               fontWeight: s.overBy > 0 ? FontWeight.w700 : null,
             ),
           ),
@@ -194,7 +196,7 @@ class _PocketEdge extends StatelessWidget {
   const _PocketEdge();
   @override
   Widget build(BuildContext context) => ColoredBox(
-    color: PocketColors.mint,
+    color: PocketColors.denim,
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -209,8 +211,8 @@ class _PocketEdge extends StatelessWidget {
             child: FilledButton.icon(
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(54),
-                backgroundColor: PocketColors.ink,
-                foregroundColor: PocketColors.mint,
+                backgroundColor: PocketColors.stitch,
+                foregroundColor: PocketColors.ink,
               ),
               onPressed: () => _openForm(context),
               icon: const Icon(Icons.add_rounded),
@@ -227,9 +229,12 @@ class _LipPainter extends CustomPainter {
   const _LipPainter();
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = PocketColors.deepMint);
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = PocketColors.denimShade,
+    );
     final stitch = Paint()
-      ..color = PocketColors.ink.withValues(alpha: .6)
+      ..color = PocketColors.stitch
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round;
     for (double x = 18; x < size.width - 18; x += 19) {

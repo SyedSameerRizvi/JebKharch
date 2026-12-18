@@ -26,15 +26,17 @@ class DateTile extends StatelessWidget {
     final label = deadlineLabel(due, DateTime.now());
     final text = Theme.of(context).textTheme;
     final days = label.endsWith(' din');
+    final soon = label == 'Aaj' || label == 'Kal';
+    final on = soon ? PocketColors.ink : PocketColors.onDenim;
     return Container(
       width: 66,
       height: 66,
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: switch (label) {
-          'Late' => PocketColors.coral,
-          'Aaj' || 'Kal' => PocketColors.note,
-          _ => PocketColors.mint,
+          'Late' => PocketColors.alert,
+          'Aaj' || 'Kal' => PocketColors.stitch,
+          _ => PocketColors.denim,
         },
         borderRadius: BorderRadius.circular(16),
       ),
@@ -49,7 +51,7 @@ class DateTile extends StatelessWidget {
               Text(
                 days ? label.split(' ').first : label,
                 style: text.headlineSmall?.copyWith(
-                  color: PocketColors.ink,
+                  color: on,
                   fontSize: days ? 30 : null,
                   height: 1,
                 ),
@@ -57,10 +59,7 @@ class DateTile extends StatelessWidget {
               if (days)
                 Text(
                   'din',
-                  style: text.bodySmall?.copyWith(
-                    color: PocketColors.ink,
-                    height: 1.1,
-                  ),
+                  style: text.bodySmall?.copyWith(color: on, height: 1.1),
                 ),
             ],
           ),

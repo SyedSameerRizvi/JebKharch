@@ -67,7 +67,7 @@ class _HomeState extends ConsumerState<HomeScreen> {
               ),
             );
           },
-          child: const Text('JebKharch'),
+          child: const Text('Jugaar'),
         ),
         actions: const [AccountButton()],
       ),
@@ -78,7 +78,7 @@ class _HomeState extends ConsumerState<HomeScreen> {
                       onPressed: () => ref.invalidate(snapshotProvider),
                       child: const Text('Couldn’t load budget. Retry'),
                     )
-                  : const CircularProgressIndicator(),
+                  : const PocketLoader(),
             )
           : TabReveal(
               tab: 0,
@@ -186,7 +186,7 @@ class _HomeState extends ConsumerState<HomeScreen> {
                                                 deadlineLabel(next.dueAt, now),
                                                 style: text.headlineSmall
                                                     ?.copyWith(
-                                                      color: PocketColors.mint,
+                                                      color: PocketColors.denim,
                                                     ),
                                               ),
                                             ),
@@ -222,10 +222,17 @@ class _HomeState extends ConsumerState<HomeScreen> {
                     3,
                     child: Pressable(
                       child: FilledButton.icon(
-                        onPressed: () => tab(botTab),
+                        onPressed: () {
+                          tab(botTab);
+                          if (s.overBy > 0) {
+                            ref
+                                .read(askProvider.notifier)
+                                .ask('Kya cut karun?');
+                          }
+                        },
                         icon: const Icon(Icons.chat_bubble_outline_rounded),
                         label: Text(
-                          s.overBy > 0 ? 'Kya cut karun?' : 'Bot se poocho',
+                          s.overBy > 0 ? 'Kya cut karun?' : 'Jebby se poocho',
                         ),
                       ),
                     ),
@@ -293,11 +300,11 @@ class _BudgetBar extends StatelessWidget {
                       SizedBox(
                         width: (c.maxWidth - gap) * share,
                         child: part(
-                          over ? PocketColors.coral : PocketColors.note,
+                          over ? PocketColors.alert : PocketColors.rivet,
                         ),
                       ),
                       SizedBox(width: gap),
-                      Expanded(child: part(PocketColors.mint)),
+                      Expanded(child: part(PocketColors.denim)),
                     ],
                   );
                 },

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkReply, extractNumbers, safeEqual, sanitizeSnapshot } from "../src/guard.js";
+import { checkReply, extractNumbers, safeEqual, sanitizeSnapshot, tidyReply } from "../src/guard.js";
 import worker from "../src/index.js";
 
 const RAW = {
@@ -124,6 +124,9 @@ test("bad replies fail with the right code", () => {
     ["Done, reminder set kar diya hai 👍", "reminder"],
     ["Maine tujhe kal yaad dila dunga", "reminder"],
     ["I've set a reminder for 5pm", "reminder"],
+    ["Bet, reminder is set for Friday", "reminder"],
+    ["I'll remind you tomorrow fr", "reminder"],
+    ["I just set it up, you're good", "reminder"],
     ["Tere snapshot ke hisaab se Rs 4,000", "snapshot"],
     ["**Bykea** Rs 4,000", "markdown"],
     ["Plan:\n- Bykea chor\n- Netflix rakh", "markdown"],
@@ -131,7 +134,7 @@ test("bad replies fail with the right code", () => {
     ["Great question! Bykea Rs 4,000 hai.", "slop"],
     ["As an AI, I can't judge.", "slop"],
     ["It's important to save money.", "slop"],
-    ["a".repeat(401), "length"],
+    ["a".repeat(501), "length"],
     ["   ", "empty"],
   ];
   for (const [r, code] of cases) assert.equal(checkReply(r, SNAP), code, r);
@@ -154,6 +157,10 @@ test("Stocks can be discussed as a kharcha, or refused", () => {
   ]) assert.equal(checkReply(r, SNAP), null, r);
 });
 
+test("bold marks are dropped", () => {
+  assert.equal(tidyReply(" **Bykea** Rs 4,000 "), "Bykea Rs 4,000");
+});
+
 test("expense_claim: write claims fail, instructions pass", () => {
   const user = ["bykea mein 500 mazeed add krde"];
   for (const r of [
@@ -165,12 +172,18 @@ test("expense_claim: write claims fail, instructions pass", () => {
     "Maine Bykea mein 500 daal diye",
     "I've updated Bykea, 500 more.", // "I've added" is caught earlier by the reminder rule
     "I have saved it for you.",
+    "Bet, I just updated Bykea.",
+    "Bykea has been updated, lock in.",
   ]) assert.equal(checkReply(r, SNAP, user), "expense_claim", r);
   for (const r of [
     "Kharcha tab mein add kar de bhai, Bykea Rs 4,000 hai abhi.",
     'Aise likh: "Bykea mein 500 add kar", phir confirm daba de.',
     "Bykea add karde ya Kharcha tab mein update kar, Rs 1,421/day max hai.",
     "Naya kharcha 500 Turf likh ke bhej, app confirm karega.",
+    "Main reminder set nahi kar sakta, Reminders tab mein add kar dena.",
+    "I can't set reminders, add it in the Reminders tab fr.",
+    "Drop Bykea and your daily limit goes to Rs 1,700, no cap.",
+    "Add it in the Kharcha tab and you'll see the damage.",
   ]) assert.equal(checkReply(r, SNAP, user), null, r);
 });
 

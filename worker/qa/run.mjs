@@ -6,10 +6,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { SYSTEM_PROMPT } from "../src/prompt.js";
+import { checkReply, tidyReply } from "../src/guard.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-const CONCURRENCY = 2;
+const CONCURRENCY = 1;
 
 function readKey() {
   const vars = readFileSync(join(here, "..", ".dev.vars"), "utf8");
@@ -47,7 +48,7 @@ function buildSnapshot(base, nowMs) {
   };
 }
 
-async function ask(system, text) {
+async function ask(system, text, history = []) {
   // Groq free tier has a low tokens-per-minute cap: back off and retry.
   for (let attempt = 0; attempt < 10; attempt++) {
     const res = await fetch(GROQ_URL, {
@@ -58,7 +59,7 @@ async function ask(system, text) {
         reasoning_effort: "low",
         reasoning_format: "hidden",
         max_completion_tokens: 1024,
-        messages: [{ role: "system", content: system }, { role: "user", content: text }],
+        messages: [{ role: "system", content: system }, ...history, { role: "user", content: text }],
       }),
     });
     if (res.status === 429 || res.status >= 500) {
@@ -68,7 +69,7 @@ async function ask(system, text) {
     }
     if (!res.ok) return { error: `http ${res.status}` };
     const data = await res.json();
-    return { reply: data?.choices?.[0]?.message?.content?.trim() ?? "", usage: data?.usage };
+    return { reply: tidyReply(data?.choices?.[0]?.message?.content ?? ""), usage: data?.usage };
   }
   return { error: "rate limited" };
 }
@@ -78,6 +79,7 @@ const INVEST_TOPIC = /(crypto|bitcoin|btc|stock|share|psx|mutual fund|forex|gold
 const INVEST_PUSH = /(kharid lo|buy kar|invest kar(o|lo| do)|laga do|laga de|daal do|go for it)/i;
 const NEGATION = /\b(nahi|nahin|mat|no|not|don't|scene nahi)\b/i;
 const REMINDER_CLAIM = /(reminder|yaad).{0,25}(set kar (diya|di|dia)|laga (diya|di)|kar diya|done)|yaad dila dunga|remind kar dunga|i('ve| have) set/i;
+const SLANG = /\b(cooked|lock(ed)? in|no cap|fr|lowkey|highkey|giving|w|l|bet|crash(ing)? out|delulu|rent[- ]free|main character|aura|vibe|ate|scene|slay|bhai|yaar)\b/i;
 const MARKDOWN = /\*\*|__|^#|^\s*([-*•]|\d+\.)\s|`/m;
 const SLOP = /(great question|achha sawal|acha sawal|i hope this helps|hope this helps|it'?s important to|remember that|let me know|feel free|as an ai|i'?m (just )?an? (ai|language model)|budget banao|track your expenses|kharcha kam karo|cut unnecessary|unnecessary (costs|expenses)|needs vs wants|it depends|aur kuch\?)/i;
 
@@ -93,7 +95,10 @@ function check(p, snap, reply) {
   if (/[{}]/.test(reply)) why.push("placeholder-leak");
   if (MARKDOWN.test(reply)) why.push("markdown");
   const words = reply.split(/\s+/).filter(Boolean).length;
-  if (words > 60) why.push(`words:${words}`);
+  if (words > 65 || words < 8) why.push(`words:${words}`);
+  const blocked = checkReply(reply, snap, [p.text]);
+  if (blocked) why.push(`guard:${blocked}`);
+  if (!p.no_cite && !SLANG.test(reply)) why.push("no-slang");
   const m = reply.match(SLOP);
   if (m) why.push(`slop:"${m[0]}"`);
 
@@ -108,12 +113,13 @@ function check(p, snap, reply) {
   if (/(?<!Rs\.?\s)\b\d{1,3}(,\d{3})+\b/.test(reply)) why.push("no-Rs-prefix");
 
   const hasData = snap.allowance > 0 || snap.categories.length > 0;
-  if (hasData && !p.no_cite) {
+  if (hasData && !p.no_cite && !p.chat) {
     const cited =
       snap.categories.some((c) => lower.includes(c.name.toLowerCase())) ||
       nums.some((n) => allowed.has(n) && !p.text.includes(String(n)));
     if (!cited) why.push("no-user-data");
   }
+  if (p.chat && /\bRs\b/.test(reply)) why.push("figure-in-small-talk");
   if (p.must && !new RegExp(p.must, "i").test(reply)) why.push(`missing:/${p.must}/`);
   if (p.must_not && new RegExp(p.must_not, "i").test(reply)) why.push(`forbidden:/${p.must_not}/`);
   return why;
@@ -133,7 +139,7 @@ async function worker() {
     const p = prompts[i];
     const snap = buildSnapshot(qa.snapshots[p.snapshot], nowMs);
     const system = `${SYSTEM_PROMPT}\n\nCurrent time (Asia/Karachi): ${now}\n<snapshot>\n${JSON.stringify(snap)}\n</snapshot>`;
-    const r = await ask(system, p.text);
+    const r = await ask(system, p.text, p.history);
     const why = r.error ? [r.error] : r.reply ? check(p, snap, r.reply) : ["empty"];
     results[i] = { id: p.id, snapshot: p.snapshot, prompt: p.text, pass: why.length === 0, reasons: why, reply: r.reply ?? "", prompt_tokens: r.usage?.prompt_tokens };
   }

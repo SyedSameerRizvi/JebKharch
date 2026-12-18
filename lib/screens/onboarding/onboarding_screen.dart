@@ -7,7 +7,10 @@ import '../../models/category.dart';
 import '../../models/presets.dart';
 import '../../providers/account_provider.dart';
 import '../../providers/categories_provider.dart';
+import '../../providers/bot_provider.dart' show snapshotProvider;
 import '../../providers/reminders_provider.dart' show databaseProvider;
+import '../../widgets/motion.dart';
+import '../../widgets/pocket.dart';
 
 /// First launch (AGENTS.md 7.1): allowance + optional nickname, then tap
 /// preset chips. About 30 seconds.
@@ -89,26 +92,58 @@ class _OnboardingState extends ConsumerState<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final budget = ref.watch(snapshotProvider).value;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('JebKharch'),
+        title: const Text('Jugaar'),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(4),
-          child: LinearProgressIndicator(
-            value: _step2 ? 1 : 0.5,
-            semanticsLabel: 'Setup progress',
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: _step2 ? 1 : .5),
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 600),
+            curve: Curves.easeOutCubic,
+            builder: (_, v, _) => LinearProgressIndicator(
+              value: v,
+              semanticsLabel: 'Setup progress',
+            ),
           ),
         ),
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(24),
-          children: _step2
-              ? _chips(text)
-              : _allowanceStep(
-                  text,
-                  nameFromEmail(ref.watch(accountProvider).value),
+        // Its own key, so each step plays its entrance.
+        child: TabReveal(
+          key: ValueKey(_step2),
+          tab: 0,
+          child: ListView(
+            padding: const EdgeInsets.all(24),
+            children: [
+              for (final (i, part) in [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SizedBox(
+                    width: 120,
+                    // Reacts to every cost that is added.
+                    child: Pocket(
+                      alive: true,
+                      mood: _step2 && budget != null
+                          ? pocketMood(budget)
+                          : PocketMood.happy,
+                    ),
+                  ),
                 ),
+                const SizedBox(height: 18),
+                ..._step2
+                    ? _chips(text)
+                    : _allowanceStep(
+                        text,
+                        nameFromEmail(ref.watch(accountProvider).value),
+                      ),
+              ].indexed)
+                part is SizedBox ? part : Rise(i ~/ 2, child: part),
+            ],
+          ),
         ),
       ),
     );

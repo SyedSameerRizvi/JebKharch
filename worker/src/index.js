@@ -1,7 +1,7 @@
-// JebKharch bot proxy (AGENTS.md 8): one route, POST /chat.
+// Jebby (Jugaar app) bot proxy (AGENTS.md 8): one route, POST /chat.
 // Holds the API key, adds the system prompt, stores and logs nothing.
 import { SYSTEM_PROMPT } from "./prompt.js";
-import { NUDGE, checkReply, safeEqual, sanitizeSnapshot, stripControl } from "./guard.js";
+import { NUDGE, checkReply, safeEqual, sanitizeSnapshot, stripControl, tidyReply } from "./guard.js";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 
@@ -51,13 +51,13 @@ async function askGroq(env, messages) {
       // Reasoning model: keep thinking short (8 s app timeout) and out of the reply.
       reasoning_effort: "low",
       reasoning_format: "hidden",
-      max_completion_tokens: 1024, // includes reasoning tokens; replies are 1-3 sentences
+      max_completion_tokens: 1024, // includes reasoning tokens; replies are 2-4 sentences
       messages,
     }),
   });
   if (!res.ok) throw new Error(`status ${res.status}`);
   const data = await res.json();
-  return data?.choices?.[0]?.message?.content?.trim() ?? "";
+  return tidyReply(data?.choices?.[0]?.message?.content ?? "");
 }
 
 export default {

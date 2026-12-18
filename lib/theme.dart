@@ -1,27 +1,41 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+/// A jeans pocket and the money in it: denim, orange stitching, copper rivets,
+/// and the colours of Pakistani banknotes.
 abstract final class PocketColors {
-  static const ground = Color(0xFF0A1A15),
-      panel = Color(0xFF12291F),
-      line = Color(0xFF234637);
-  static const text = Color(0xFFEFFBF4),
-      muted = Color(0xFF9DBDAE),
-      mint = Color(0xFF54F5AF);
-  static const deepMint = Color(0xFF1FC184),
-      ink = Color(0xFF06251A),
-      note = Color(0xFFFFF3C4);
-  static const noteEdge = Color(0xFFD9BF6A),
-      coral = Color(0xFFFF8A70),
-      coralShade = Color(0xFFD9583F);
-  static const slips = [note, Color(0xFFBFF7DC), Color(0xFFFFD3C7)];
+  static const ground = Color(0xFFFFC94A),
+      panel = Color(0xFFFFF4D6),
+      line = Color(0xFFE5A92B);
+  static const text = Color(0xFF14203F), muted = Color(0xFF4F4A3E);
+
+  /// The pocket, and everything the user can press.
+  static const denim = Color(0xFF2B4C9B),
+      denimShade = Color(0xFF1C3474),
+      onDenim = Color(0xFFFFF8E7);
+  static const stitch = Color(0xFFFF9F2E), rivet = Color(0xFFB65A28);
+
+  /// Text on notes and slips.
+  static const ink = Color(0xFF14203F);
+  static const note = Color(0xFFCBE7C3), noteEdge = Color(0xFF6BA36F);
+  static const alert = Color(0xFFAE2413), alertShade = Color(0xFF7C160A);
+  static const amber = Color(0xFF8A4B00);
+
+  /// Like the Rs 1,000, 100, 10 and 50 notes, and plain paper.
+  static const slips = [
+    Color(0xFFB4CDF2),
+    Color(0xFFF6B5AD),
+    Color(0xFFBFE0B4),
+    Color(0xFFD8C6EE),
+    panel,
+  ];
 }
 
 final ThemeData appTheme = _buildTheme();
 ThemeData _buildTheme() {
   final colors = ColorScheme.fromSeed(
-    seedColor: PocketColors.mint,
-    brightness: Brightness.dark,
+    seedColor: PocketColors.denim,
+    brightness: Brightness.light,
     surface: PocketColors.ground,
     onSurface: PocketColors.text,
     surfaceContainerLow: PocketColors.panel,
@@ -29,16 +43,16 @@ ThemeData _buildTheme() {
     surfaceContainerHigh: PocketColors.panel,
     surfaceContainerHighest: PocketColors.line,
     onSurfaceVariant: PocketColors.muted,
-    primary: PocketColors.mint,
-    onPrimary: PocketColors.ink,
-    secondary: PocketColors.mint,
-    onSecondary: PocketColors.ink,
-    secondaryContainer: PocketColors.mint,
-    onSecondaryContainer: PocketColors.ink,
-    tertiary: PocketColors.note,
-    onTertiary: PocketColors.ink,
-    error: PocketColors.coral,
-    onError: PocketColors.ink,
+    primary: PocketColors.denim,
+    onPrimary: PocketColors.onDenim,
+    secondary: PocketColors.denim,
+    onSecondary: PocketColors.onDenim,
+    secondaryContainer: PocketColors.denim,
+    onSecondaryContainer: PocketColors.onDenim,
+    tertiary: PocketColors.amber,
+    onTertiary: PocketColors.onDenim,
+    error: PocketColors.alert,
+    onError: PocketColors.onDenim,
     outline: PocketColors.muted,
     outlineVariant: PocketColors.line,
   );
@@ -111,9 +125,9 @@ ThemeData _buildTheme() {
       toolbarHeight: 72,
       systemOverlayStyle: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        systemNavigationBarColor: PocketColors.ground,
-        systemNavigationBarIconBrightness: Brightness.light,
+        statusBarIconBrightness: Brightness.dark,
+        systemNavigationBarColor: PocketColors.panel,
+        systemNavigationBarIconBrightness: Brightness.dark,
       ),
     ),
     cardTheme: CardThemeData(
@@ -132,9 +146,9 @@ ThemeData _buildTheme() {
       surfaceTintColor: Colors.transparent,
     ),
     snackBarTheme: const SnackBarThemeData(
-      backgroundColor: PocketColors.line,
+      backgroundColor: PocketColors.ink,
       contentTextStyle: TextStyle(
-        color: PocketColors.text,
+        color: PocketColors.onDenim,
         fontFamily: 'Figtree',
         fontSize: 16,
       ),
@@ -155,7 +169,7 @@ ThemeData _buildTheme() {
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: PocketColors.panel,
-      indicatorColor: PocketColors.mint,
+      indicatorColor: PocketColors.denim,
       surfaceTintColor: Colors.transparent,
       labelTextStyle: WidgetStateProperty.resolveWith(
         (s) => TextStyle(
@@ -170,7 +184,7 @@ ThemeData _buildTheme() {
       iconTheme: WidgetStateProperty.resolveWith(
         (s) => IconThemeData(
           color: s.contains(WidgetState.selected)
-              ? PocketColors.ink
+              ? PocketColors.onDenim
               : PocketColors.muted,
         ),
       ),

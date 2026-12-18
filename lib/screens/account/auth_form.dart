@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 import '../../models/password.dart';
 import '../../providers/account_provider.dart';
 import '../../services/vault.dart' show looksLikeRecoveryCode;
+import '../../widgets/pocket.dart';
 
 enum _Step { signUp, logIn, verify, forgot, reset }
 
@@ -31,6 +32,7 @@ class _AuthFormState extends ConsumerState<AuthForm> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  late final _passwordFocus = FocusNode()..addListener(() => setState(() {}));
   final _code = TextEditingController();
   final _recovery = TextEditingController();
   late _Step _step = widget.logIn ? _Step.logIn : _Step.signUp;
@@ -39,6 +41,7 @@ class _AuthFormState extends ConsumerState<AuthForm> {
 
   @override
   void dispose() {
+    _passwordFocus.dispose();
     _email.dispose();
     _password.dispose();
     _code.dispose();
@@ -110,6 +113,9 @@ class _AuthFormState extends ConsumerState<AuthForm> {
     if (mounted) _say('Naya code bhej diya 📩');
   });
 
+  /// Typing a hidden password: the pocket doesn't look.
+  bool get _hiding => _passwordFocus.hasFocus && !_show;
+
   @override
   Widget build(BuildContext context) {
     final (title, info, action) = switch (_step) {
@@ -161,6 +167,13 @@ class _AuthFormState extends ConsumerState<AuthForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Center(
+                child: SizedBox(
+                  width: 128,
+                  child: Pocket(alive: true, shy: _hiding),
+                ),
+              ),
+              const SizedBox(height: 18),
               Text(title, style: Theme.of(context).textTheme.headlineSmall),
               const SizedBox(height: 8),
               Text(info),
@@ -215,6 +228,7 @@ class _AuthFormState extends ConsumerState<AuthForm> {
               if (asksPassword) ...[
                 TextFormField(
                   key: const ValueKey('password'),
+                  focusNode: _passwordFocus,
                   controller: _password,
                   enabled: !_busy,
                   obscureText: !_show,

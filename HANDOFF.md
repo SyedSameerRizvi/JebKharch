@@ -2,6 +2,27 @@
 
 Newest entry on top. Every big update lands here (and in the branch's last commit message).
 
+## 18 Dec, night — Jugaar + Jebby, denim theme, more motion, freer bot (Claude)
+
+**Decided by the user:** the app is now **Jugaar**, the bot is **Jebby**; the dark mint theme is out. Committed on `feat/pocket-ui`, **not pushed**.
+
+### Done
+- **Names:** only what users see. Package id, database file, encryption salts and Worker URL keep "jebkharch" (changing them would lock people out of their data).
+- **"Kya cut karun?" on Home now asks Jebby** and shows the answer, after the AI consent question if it was never answered (`askProvider` in `lib/screens/shell.dart`).
+- **Theme:** marigold ground, denim pocket with orange stitching and copper rivets, a green banknote, costs in the colours of Pakistani notes. All in `PocketColors`. The app is light now.
+- **Motion:** coins drop into the pocket while loading (from app start); tabs glide in from the side you came from; costs fly up out of the pocket; date tiles flip; the done check pops; nav icons pop and the bell rings; bubbles pop up and Jebby's words appear one by one; setup and login have the pocket, which shuts its eyes while a password is typed. Reduced motion still skips all of it.
+- **Bot (`worker/`, for the bot teammate):** the prompt is rewritten and shorter. Jebby chats back on small talk without figures, reacts first, does not repeat itself, 20 to 55 words, always Roman Urdu + English. The number, reminder, expense and investing rules are unchanged. The guard allows 500 characters, drops bold marks instead of rejecting the reply, and also catches English claims like "reminder is set". The QA script runs the real guard.
+
+### Checked
+- `flutter analyze` clean, `flutter test` 140/140, Worker tests 17/17. Release x64 build runs on the emulator.
+
+### Left
+- **Groq allows only 100 replies a day on the current plan** (checked 18 Dec: `limit 100, used 100`), shared by everyone and by `worker/qa/run.mjs` (48 prompts). When it runs out, Jebby falls back to the offline replies. Claude's QA runs used it up on 18 Dec. **Move Groq to a paid tier before the demo, and do not run the full QA on demo day.**
+- The new prompt has not had a full QA run because of that limit. Check this file's git log or ask before assuming it is live.
+- Privacy and Account pages have the new colours but no new layout. No real-phone test yet.
+
+---
+
 ## 18 Dec, night — Pocket UI: animations and the Kharcha/Reminders redesign (Claude)
 
 **Branch:** `feat/pocket-ui`, committed locally, **not pushed**. The user tests first; PR #19 stays a draft until then. The user asked Claude for this directly. UI only: no change to data, money maths, consent, privacy text, Worker, Supabase, prompt, parser or when notifications are scheduled.

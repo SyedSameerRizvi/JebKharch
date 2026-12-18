@@ -59,9 +59,10 @@ class Pocket extends StatefulWidget {
   const Pocket({
     super.key,
     this.mood = PocketMood.happy,
-    this.label = 'JebKharch pocket',
+    this.label = 'Jebby the pocket',
     this.waiting = false,
     this.alive = false,
+    this.shy = false,
   });
   final PocketMood mood;
   final String label;
@@ -69,6 +70,9 @@ class Pocket extends StatefulWidget {
 
   /// Blinks now and then, and squishes when tapped.
   final bool alive;
+
+  /// Shuts its eyes, such as while a password is typed.
+  final bool shy;
   @override
   State<Pocket> createState() => _PocketState();
 }
@@ -105,7 +109,11 @@ class _PocketState extends State<Pocket> with TickerProviderStateMixin {
   /// A timer between blinks, so nothing animates while the face rests.
   void _scheduleBlink() {
     _nextBlink?.cancel();
-    if (!widget.alive || MediaQuery.disableAnimationsOf(context)) return;
+    if (!widget.alive ||
+        widget.shy ||
+        MediaQuery.disableAnimationsOf(context)) {
+      return;
+    }
     _nextBlink = Timer(
       Duration(milliseconds: 2600 + math.Random().nextInt(2400)),
       () async {
@@ -113,7 +121,9 @@ class _PocketState extends State<Pocket> with TickerProviderStateMixin {
         if (TickerMode.valuesOf(context).enabled) {
           await _blink.forward().orCancel.catchError((_) {});
           if (!mounted) return;
-          await _blink.reverse().orCancel.catchError((_) {});
+          if (!widget.shy) {
+            await _blink.reverse().orCancel.catchError((_) {});
+          }
         }
         if (mounted) _scheduleBlink();
       },
@@ -156,7 +166,10 @@ class _PocketState extends State<Pocket> with TickerProviderStateMixin {
   void didUpdateWidget(Pocket old) {
     super.didUpdateWidget(old);
     _sync();
-    if (old.alive != widget.alive) _scheduleBlink();
+    if (old.shy != widget.shy) {
+      widget.shy ? _blink.forward() : _blink.reverse();
+    }
+    if (old.alive != widget.alive || old.shy != widget.shy) _scheduleBlink();
   }
 
   @override
@@ -219,15 +232,15 @@ class PocketPainter extends CustomPainter {
         from + (to - from) * Curves.easeOutCubic.transform(morph.value);
     final red = (mood - 1).clamp(0.0, 1.0);
     final fill = Paint()
-      ..color = Color.lerp(PocketColors.mint, PocketColors.coral, red)!;
+      ..color = Color.lerp(PocketColors.denim, PocketColors.alert, red)!;
     final shade = Paint()
       ..color = Color.lerp(
-        PocketColors.deepMint,
-        PocketColors.coralShade,
+        PocketColors.denimShade,
+        PocketColors.alertShade,
         red,
       )!;
     final line = Paint()
-      ..color = PocketColors.ink.withValues(alpha: .6)
+      ..color = PocketColors.stitch
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
@@ -289,7 +302,19 @@ class PocketPainter extends CustomPainter {
         ..quadraticBezierTo(308, 187, 309, 166)
         ..lineTo(314, 60),
     );
-    final eye = Paint()..color = PocketColors.ink;
+    for (final x in [14.0, 328.0]) {
+      canvas.drawCircle(
+        Offset(x, 17),
+        6.5,
+        Paint()..color = PocketColors.rivet,
+      );
+      canvas.drawCircle(
+        Offset(x - 1.5, 15.5),
+        2.2,
+        Paint()..color = PocketColors.onDenim.withValues(alpha: .7),
+      );
+    }
+    final eye = Paint()..color = PocketColors.onDenim;
     final eyeHeight = (30 - mood * 7) * (1 - .88 * blink.value);
     for (final x in [122.0, 205.0]) {
       canvas.drawRRect(
@@ -310,7 +335,7 @@ class PocketPainter extends CustomPainter {
         ..moveTo(146, 134 + red * 14)
         ..quadraticBezierTo(171, 160 - mood * 20, 196, 134 + red * 14),
       line
-        ..color = PocketColors.ink
+        ..color = PocketColors.onDenim
         ..strokeWidth = 8,
     );
   }
@@ -364,9 +389,10 @@ class PocketGauge extends StatelessWidget {
                     duration: MediaQuery.disableAnimationsOf(context)
                         ? Duration.zero
                         : const Duration(milliseconds: 300),
-                    // Slides up out of the pocket the first time it is shown.
+                    // Slides up out of the pocket each time Home is opened.
                     child: TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 1, end: 0),
+                      key: ValueKey(active),
+                      tween: Tween(begin: active ? 1 : 0, end: 0),
                       duration: MediaQuery.disableAnimationsOf(context)
                           ? Duration.zero
                           : const Duration(milliseconds: 900),
@@ -393,13 +419,13 @@ class PocketGauge extends StatelessWidget {
                         Text(
                           'Budget se upar',
                           style: text.bodyLarge?.copyWith(
-                            color: PocketColors.coral,
+                            color: PocketColors.alert,
                           ),
                         ),
                         CountingRupees(
                           s.overBy,
                           style: text.displayMedium?.copyWith(
-                            color: PocketColors.coral,
+                            color: PocketColors.alert,
                           ),
                         ),
                       ],
@@ -500,7 +526,7 @@ class _MothPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (t == 0 || t == 1) return;
     final paint = Paint()
-      ..color = PocketColors.note.withValues(alpha: t > .75 ? (1 - t) * 4 : 1);
+      ..color = PocketColors.rivet.withValues(alpha: t > .75 ? (1 - t) * 4 : 1);
     canvas.translate(
       size.width * (.1 + .8 * t) + math.sin(t * 14) * 8,
       size.height * (1 - t) + math.cos(t * 18) * 6,
@@ -518,7 +544,7 @@ class _MothPainter extends CustomPainter {
     }
     canvas.drawOval(
       Rect.fromCenter(center: Offset.zero, width: 3, height: 13),
-      Paint()..color = PocketColors.noteEdge.withValues(alpha: paint.color.a),
+      Paint()..color = PocketColors.ink.withValues(alpha: paint.color.a),
     );
   }
 

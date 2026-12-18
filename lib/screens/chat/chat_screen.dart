@@ -13,7 +13,7 @@ import '../../providers/reminders_provider.dart';
 import '../account/account_screen.dart';
 import '../categories/categories_screen.dart';
 import '../privacy/privacy_screen.dart';
-import '../shell.dart' show botTab, tabProvider;
+import '../shell.dart' show askProvider, botTab, tabProvider;
 import '../../theme.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/pocket.dart';
@@ -103,6 +103,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     final messages = ref.watch(chatProvider);
+    ref.listen(askProvider, (_, question) {
+      if (question == null) return;
+      ref.read(askProvider.notifier).ask(null);
+      _send(question);
+    });
     final waiting = ref.read(chatProvider.notifier).waiting;
     final snapshot = ref.watch(snapshotProvider);
     if (_comparison != null &&
@@ -145,7 +150,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('JebKharch Bot', style: theme.textTheme.titleLarge),
+                    Text('Jebby', style: theme.textTheme.titleLarge),
                     Text(
                       local ? 'Offline mode' : 'AI · Up to 10 recent messages',
                       style: theme.textTheme.labelLarge?.copyWith(
@@ -205,137 +210,151 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           ),
         ),
       ),
-      body: SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView.builder(
-                controller: _scroll,
-                reverse: messages.isNotEmpty,
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                itemCount: count + 1 + extra,
-                itemBuilder: (context, index) {
-                  // Reversed list: index 0 is the newest end.
-                  if (pending != null && index == 0) {
-                    final chat = ref.read(chatProvider.notifier);
-                    return _Arrive(
-                      child: _ConfirmCard(
-                        summary: pending.summary,
-                        onConfirm: waiting
-                            ? null
-                            : () {
-                                HapticFeedback.lightImpact();
-                                chat.confirm();
-                              },
-                        onCancel: waiting ? null : chat.cancel,
-                      ),
-                    );
-                  }
-                  final i = count - (index - extra) - 1;
-                  if (i < 0) {
-                    return snapshot.when(
-                      loading: () => const LinearProgressIndicator(
-                        semanticsLabel: 'Loading your budget',
-                      ),
-                      error: (_, _) => TextButton.icon(
-                        onPressed: () {
-                          ref.invalidate(allowanceProvider);
-                          ref.invalidate(categoriesProvider);
-                          ref.invalidate(remindersProvider);
-                        },
-                        icon: const Icon(Icons.refresh),
-                        label: const Text('Couldn’t load budget. Retry'),
-                      ),
-                      data: (s) => _Intro(
-                        s: s,
-                        name: name,
-                        showPrompts: messages.isEmpty,
-                        local: local,
-                        onPrompt: _send,
-                      ),
-                    );
-                  }
-                  if (i == messages.length) {
-                    return const _Bubble(text: 'Thinking…', busy: true);
-                  }
-                  final message = messages[i];
-                  final startsDay =
-                      i == 0 ||
-                      !DateUtils.isSameDay(
-                        messages[i - 1].createdAt,
-                        message.createdAt,
+      body: TabReveal(
+        tab: botTab,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView.builder(
+                  controller: _scroll,
+                  reverse: messages.isNotEmpty,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                  itemCount: count + 1 + extra,
+                  itemBuilder: (context, index) {
+                    // Reversed list: index 0 is the newest end.
+                    if (pending != null && index == 0) {
+                      final chat = ref.read(chatProvider.notifier);
+                      return _Arrive(
+                        child: _ConfirmCard(
+                          summary: pending.summary,
+                          onConfirm: waiting
+                              ? null
+                              : () {
+                                  HapticFeedback.lightImpact();
+                                  chat.confirm();
+                                },
+                          onCancel: waiting ? null : chat.cancel,
+                        ),
                       );
-                  return Column(
-                    key: ValueKey(i),
-                    children: [
-                      if (startsDay) _DayDivider(date: message.createdAt),
-                      _Bubble(
-                        text: message.content,
-                        mine: message.role == 'user',
-                        arrive: i == messages.length - 1,
-                      ),
-                      if (_comparison != null &&
-                          !waiting &&
-                          i == messages.length - 1 &&
-                          message.role == 'assistant' &&
-                          !message.local)
-                        _Arrive(
-                          child: _Comparison(
-                            keep: _comparison!.keep,
-                            drop: _comparison!.drop,
+                    }
+                    final i = count - (index - extra) - 1;
+                    if (i < 0) {
+                      return snapshot.when(
+                        loading: () => Semantics(
+                          label: 'Loading your budget',
+                          child: const WaitingDots(),
+                        ),
+                        error: (_, _) => TextButton.icon(
+                          onPressed: () {
+                            ref.invalidate(allowanceProvider);
+                            ref.invalidate(categoriesProvider);
+                            ref.invalidate(remindersProvider);
+                          },
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Couldn’t load budget. Retry'),
+                        ),
+                        data: (s) => _Intro(
+                          s: s,
+                          name: name,
+                          showPrompts: messages.isEmpty,
+                          local: local,
+                          onPrompt: _send,
+                        ),
+                      );
+                    }
+                    if (i == messages.length) {
+                      return const _Bubble(text: 'Thinking…', busy: true);
+                    }
+                    final message = messages[i];
+                    final startsDay =
+                        i == 0 ||
+                        !DateUtils.isSameDay(
+                          messages[i - 1].createdAt,
+                          message.createdAt,
+                        );
+                    return Column(
+                      key: ValueKey(i),
+                      children: [
+                        if (startsDay) _DayDivider(date: message.createdAt),
+                        _Bubble(
+                          text: message.content,
+                          mine: message.role == 'user',
+                          arrive: i == messages.length - 1,
+                          fresh:
+                              DateTime.now().difference(message.createdAt) <
+                              const Duration(seconds: 3),
+                        ),
+                        if (_comparison != null &&
+                            !waiting &&
+                            i == messages.length - 1 &&
+                            message.role == 'assistant' &&
+                            !message.local)
+                          _Arrive(
+                            child: _Comparison(
+                              keep: _comparison!.keep,
+                              drop: _comparison!.drop,
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _input,
+                        maxLength: 500,
+                        minLines: 1,
+                        maxLines: 3,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: (_) => _send(),
+                        decoration: InputDecoration(
+                          hintText: 'Ask Jebby',
+                          counterText: '',
+                          filled: true,
+                          fillColor: colors.surfaceContainerLow,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(26),
+                            borderSide: BorderSide.none,
                           ),
                         ),
-                    ],
-                  );
-                },
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _input,
-                      maxLength: 500,
-                      minLines: 1,
-                      maxLines: 3,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _send(),
-                      decoration: InputDecoration(
-                        hintText: 'Ask JebKharch',
-                        counterText: '',
-                        filled: true,
-                        fillColor: colors.surfaceContainerLow,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(26),
-                          borderSide: BorderSide.none,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ValueListenableBuilder(
+                      valueListenable: _input,
+                      builder: (context, value, _) => AnimatedScale(
+                        scale: waiting || value.text.trim().isEmpty ? .86 : 1,
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 260),
+                        curve: Curves.easeOutBack,
+                        child: IconButton.filled(
+                          tooltip: 'Send',
+                          constraints: const BoxConstraints.tightFor(
+                            width: 48,
+                            height: 48,
+                          ),
+                          onPressed: waiting || value.text.trim().isEmpty
+                              ? null
+                              : () => _send(),
+                          icon: const Icon(Icons.arrow_upward_rounded),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  ValueListenableBuilder(
-                    valueListenable: _input,
-                    builder: (context, value, _) => IconButton.filled(
-                      tooltip: 'Send',
-                      constraints: const BoxConstraints.tightFor(
-                        width: 48,
-                        height: 48,
-                      ),
-                      onPressed: waiting || value.text.trim().isEmpty
-                          ? null
-                          : () => _send(),
-                      icon: const Icon(Icons.arrow_upward_rounded),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -401,6 +420,7 @@ class _Bubble extends StatelessWidget {
     this.mine = false,
     this.busy = false,
     this.arrive = true,
+    this.fresh = false,
   });
   final String text;
   final bool mine;
@@ -409,6 +429,9 @@ class _Bubble extends StatelessWidget {
   /// The newest message fades and rises in. Old ones just scroll by.
   final bool arrive;
 
+  /// Just came in: the words appear one after another.
+  final bool fresh;
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -416,21 +439,20 @@ class _Bubble extends StatelessWidget {
     const tip = Radius.circular(5);
     return Semantics(
       liveRegion: !mine,
-      label: mine ? 'You' : 'JebKharch',
+      label: mine ? 'You' : 'Jebby',
       child: Align(
         alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
         child: _Arrive(
           on: arrive,
+          side: mine ? 1 : -1,
           child: Container(
             constraints: BoxConstraints(
               maxWidth: MediaQuery.sizeOf(context).width * (mine ? .80 : .87),
             ),
             margin: const EdgeInsets.symmetric(vertical: 5),
-            padding: mine
-                ? const EdgeInsets.symmetric(horizontal: 16, vertical: 13)
-                : const EdgeInsets.symmetric(vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
             decoration: BoxDecoration(
-              color: mine ? colors.primary : Colors.transparent,
+              color: mine ? colors.primary : PocketColors.panel,
               borderRadius: BorderRadius.only(
                 topLeft: round,
                 topRight: round,
@@ -445,9 +467,10 @@ class _Bubble extends StatelessWidget {
                 if (busy)
                   Semantics(label: text, child: const WaitingDots())
                 else
-                  Text(
+                  _Words(
                     text,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    play: fresh && arrive && !mine,
+                    style: Theme.of(context).textTheme.bodyLarge!.copyWith(
                       color: mine ? colors.onPrimary : colors.onSurface,
                       fontSize: 17,
                       height: 1.4,
@@ -462,27 +485,73 @@ class _Bubble extends StatelessWidget {
   }
 }
 
-/// New things in the chat fade in and rise a little.
+/// New things in the chat pop up from their own side: 1 right, -1 left.
 class _Arrive extends StatelessWidget {
-  const _Arrive({required this.child, this.on = true});
+  const _Arrive({required this.child, this.on = true, this.side = 0});
   final Widget child;
   final bool on;
+  final int side;
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     tween: Tween(begin: on ? 0 : 1, end: 1),
     duration: MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 280),
-    curve: Curves.easeOutCubic,
-    builder: (_, value, child) => Opacity(
-      opacity: value,
-      child: Transform.translate(
-        offset: Offset(0, 14 * (1 - value)),
-        child: child,
-      ),
-    ),
+        : const Duration(milliseconds: 380),
+    builder: (_, t, child) {
+      final pop = Curves.easeOutBack.transform(t);
+      return Opacity(
+        opacity: Curves.easeOut.transform(t),
+        child: Transform.translate(
+          offset: Offset(0, 22 * (1 - pop)),
+          child: Transform.scale(
+            scale: .82 + .18 * pop,
+            alignment: Alignment(side.toDouble(), 1),
+            child: child,
+          ),
+        ),
+      );
+    },
     child: child,
   );
+}
+
+/// Text that appears word by word. It takes its full size at once, so nothing
+/// jumps, and screen readers get the whole text.
+class _Words extends StatelessWidget {
+  const _Words(this.text, {required this.play, required this.style});
+  final String text;
+  final bool play;
+  final TextStyle style;
+  @override
+  Widget build(BuildContext context) {
+    final words = RegExp(r'\S+\s*').allMatches(text).toList();
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: play ? 0 : 1, end: 1),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : Duration(milliseconds: (words.length * 38).clamp(200, 1600)),
+      builder: (_, t, _) {
+        if (t == 1) return Text(text, style: style);
+        final shown = t * words.length;
+        return Text.rich(
+          TextSpan(
+            style: style,
+            children: [
+              for (final (i, w) in words.indexed)
+                TextSpan(
+                  text: w[0],
+                  style: TextStyle(
+                    color: style.color!.withValues(
+                      alpha: (shown - i).clamp(0, 1),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }
 
 /// Proposal from an add-expense request: nothing is saved until Confirm.
@@ -539,8 +608,8 @@ class _ConfirmCard extends StatelessWidget {
                 FilledButton(
                   style: FilledButton.styleFrom(
                     minimumSize: size,
-                    backgroundColor: PocketColors.ink,
-                    foregroundColor: PocketColors.mint,
+                    backgroundColor: PocketColors.denim,
+                    foregroundColor: PocketColors.onDenim,
                   ),
                   onPressed: onConfirm,
                   child: const Text('Confirm'),
@@ -574,7 +643,10 @@ class _Intro extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Bubble(text: greeting(s, nickname: name)),
+        Rise(
+          0,
+          child: _Bubble(text: greeting(s, nickname: name), arrive: false),
+        ),
         if (showPrompts) ...[
           const SizedBox(height: 24),
           if (s.allowance == 0 || s.categories.isEmpty)
@@ -594,20 +666,25 @@ class _Intro extends StatelessWidget {
             if (s.categories.isNotEmpty)
               '${s.categories.first.name} rakhun ya chor dun?',
           ])
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: TextButton(
-                onPressed: () => onPrompt(prompt),
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  shape: const RoundedRectangleBorder(),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(child: Text(prompt)),
-                    const SizedBox(width: 12),
-                    const Icon(Icons.north_east, size: 18),
-                  ],
+            Rise(
+              2,
+              child: Pressable(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: TextButton(
+                    onPressed: () => onPrompt(prompt),
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      shape: const RoundedRectangleBorder(),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(prompt)),
+                        const SizedBox(width: 12),
+                        const Icon(Icons.north_east, size: 18),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),

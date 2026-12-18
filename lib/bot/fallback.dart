@@ -52,8 +52,12 @@ String fallbackReply(BotSnapshot s, String message) {
     );
     if (s.allowance > 0) {
       parts.add(
-        'Chor de to month-end tak ${formatRs(s.dailyIfDropped(hit))}/day milega, '
-        'warna ${formatRs(s.dailyLimit)}/day. Soch le 👀',
+        s.dailyIfDropped(hit) == 0
+            ? 'Isay chor ke bhi budget cooked hai 💀 Ek aur kharcha bhi dekhna '
+                  'paray ga, fr.'
+            : 'Chor de to month-end tak ${formatRs(s.dailyIfDropped(hit))}/day milega, '
+                  '${s.dailyLimit > 0 ? 'warna ${formatRs(s.dailyLimit)}/day' : 'abhi to roz ka kuch nahi bachta'}. '
+                  'Soch le, fr 👀',
       );
     }
   } else if (s.categories.isEmpty) {
@@ -72,11 +76,14 @@ String fallbackReply(BotSnapshot s, String message) {
       );
     } else if (s.overBy > 0) {
       parts.add(
-        'Bhai tu allowance se ${formatRs(s.overBy)} upar hai 💀 Kuch cut karna paray ga, ${top.name} se shuru kar.',
+        'Bhai tu allowance se ${formatRs(s.overBy)} upar hai, budget cooked hai 💀 '
+        '${top.name} se cutting shuru kar, sab se zyada asar wahin hai.'
+        '${s.dailyIfDropped(top) > 0 ? ' Wo chora to ${formatRs(s.dailyIfDropped(top))}/day milega.' : ''} Lock in, fr.',
       );
     } else {
       parts.add(
-        'Bacha ${formatRs(s.free)}, yani ${formatRs(s.dailyLimit)}/day max till month-end. Lock in 🔒',
+        'Bacha ${formatRs(s.free)}, yani ${formatRs(s.dailyLimit)}/day max till month-end. '
+        'Is mein reh liya to month lowkey set hai, no cap. Lock in 🔒',
       );
     }
   }

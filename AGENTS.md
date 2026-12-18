@@ -1,7 +1,9 @@
-# JebKharch — project guide for all agents
+# Jugaar — project guide for all agents
 
-> **JebKharch** (جیب خرچ, "pocket money"): a Gen Z **month-end survival coach** for Pakistani university students. It tells you how to make your pocket money last, around your deadlines. It is **not** an expense tracker.
+> **Jugaar** (جگاڑ, "clever workaround"; called **JebKharch** until 18 Dec): a Gen Z **month-end survival coach** for Pakistani university students. It tells you how to make your pocket money last, around your deadlines. It is **not** an expense tracker.
 > Working title was MMA (Money Management Advisor). Team: BanaoExpress.
+
+**Names (decided 18 Dec):** the app is **Jugaar**, its bot is **Jebby** (the pocket with the face). Only what users see changed. The repo, Dart package, Android id `com.banaoexpress.jebkharch`, database file, encryption salts in `lib/services/vault.dart` and the Worker URL keep the old name: changing the id or salts would lock people out of their data.
 
 This file is the single source of truth. Codex reads it directly; Claude reads it through `CLAUDE.md`.
 If a decision changes, update it **here** in the same PR.
@@ -33,11 +35,11 @@ If a decision changes, update it **here** in the same PR.
 4. **Categories = monthly costs.** A category is `name + monthly cost in PKR` (e.g. Netflix Rs 1,100, Bykea Rs 4,000 estimated). No per-transaction logging in v1.
 5. **The bot reads categories from the database**, so the user never re-types their expenses in chat.
 6. **Reminders are user-made**: title + due date/time (e.g. "OS assignment, 20 Dec 11:59 PM"). As the date gets close, a local notification pops up.
-7. **Bot tone:** Gen Z slang, greets and talks in that style.
+7. **Bot tone:** Gen Z slang, greets and talks in that style. Jebby is a friend first: small talk gets small talk, figures only for money questions. Replies are 2 to 4 short sentences (20 to 55 words) in Roman Urdu + English, also when the user writes in English (18 Dec).
 8. **The bot is the hero** (council verdict, 16 Dec). Categories and Reminders exist to feed it. Spend about half the build hours on the bot's prompt, persona and chat UI; the other screens can be plain.
 9. **The bot sees kharcha only, never reminders** (changed 18 Dec; the Reminders tab and its notifications stay). Notifications are fully local: scheduled on-device with fixed text, no LLM call. If the user asks the bot to remind them, it points to the Reminders tab and never claims it set one.
 10. **Honest privacy pitch:** "Your data lives on your phone. Want a backup? Sign up, and it's locked with your password, so even we can't read it. The bot gets only your budget and your recent messages to answer you." Never claim "nothing leaves the phone" or "nobody sees your kharcha": online bot messages go to our Worker and Groq.
-11. **Positioning vs Batwa** (council verdict, 16 Dec). [Batwa](https://play.google.com/store/apps/details?id=com.batwa.app) is an existing Pakistani app that auto-reads bank SMS/PDFs on-device to show past spending. Line: **"Batwa tells you where your money went. JebKharch tells you how to make it last."** We look forward (allowance, fixed costs, deadlines, Rs/day), Batwa looks backward. Privacy is *not* our differentiator (Batwa is on-device too). Never build features that look like Batwa-lite.
+11. **Positioning vs Batwa** (council verdict, 16 Dec). [Batwa](https://play.google.com/store/apps/details?id=com.batwa.app) is an existing Pakistani app that auto-reads bank SMS/PDFs on-device to show past spending. Line: **"Batwa tells you where your money went. Jugaar tells you how to make it last."** We look forward (allowance, fixed costs, deadlines, Rs/day), Batwa looks backward. Privacy is *not* our differentiator (Batwa is on-device too). Never build features that look like Batwa-lite.
 12. **Code does the math, the LLM only phrases it.** Every rupee figure (totals, free money, daily limit, % of allowance) is computed in Dart and sent in the snapshot. The system prompt forbids the model from calculating or inventing numbers; it may only quote snapshot values. A wrong number on stage ends the pitch.
 
 ## 4. Defaults assumed (not yet confirmed by the humans — confirm or change)
@@ -207,9 +209,9 @@ test/
 
 ## 12. UI direction (Codex owns this)
 
-- The approved design is **The Pocket**: brief and mockups in `docs/design/pocket/`. Dark green ground, mint accent, big numbers, the pocket mascot.
-- Bottom nav with 4 tabs: **Home**, **Kharcha** (categories), **Reminders**, **Bot**.
-- Home: today's limit on a note in the pocket, fixed vs free bar, next deadline (or the biggest cost when over budget), "Bot se poocho" button.
+- The approved design is **The Pocket**: brief and mockups in `docs/design/pocket/`. Colours changed on 18 Dec: marigold ground, denim pocket with orange stitching, green banknote, costs in banknote colours, big numbers. The colours in the old mockups no longer apply.
+- Bottom nav with 4 tabs: **Home**, **Kharcha** (categories), **Reminders**, **Jebby** (the bot).
+- Home: today's limit on a note in the pocket, fixed vs free bar, next deadline (or the biggest cost when over budget), "Jebby se poocho" button. Over budget it becomes "Kya cut karun?" and asks Jebby that question straight away.
 - Kharcha: paper slips above a pocket edge. Reminders: date tiles. Tap a row to edit; delete is inside the form.
 - Motion uses `lib/widgets/motion.dart` and Flutter's own tools: short, never blocks a tap, off when the phone asks for reduced motion.
 - Rounded icons in the nav, emoji for costs.

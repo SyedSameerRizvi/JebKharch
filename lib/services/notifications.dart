@@ -23,7 +23,7 @@ class NotificationService {
     android: AndroidNotificationDetails(
       'reminders',
       'Reminders',
-      channelDescription: 'Deadline reminders you set in JebKharch',
+      channelDescription: 'Deadline reminders you set in Jugaar',
       importance: Importance.max,
       priority: Priority.high,
     ),
