@@ -74,106 +74,113 @@ class _CheckScreenState extends ConsumerState<CheckScreen> {
           ),
         ],
       ),
-      body: ListView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        children: [
-          TextField(
-            controller: _price,
-            keyboardType: TextInputType.number,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(7),
-            ],
-            style: text.headlineSmall,
-            decoration: InputDecoration(
-              labelText: 'Kitne ka hai?',
-              prefixText: 'Rs ',
-              errorText: tooMuch ? 'Max ${formatRs(Category.maxCost)}' : null,
-            ),
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final more in const [500, 1000, 5000])
-                ActionChip(
-                  label: Text('+${formatRs(more)}'),
-                  onPressed: _amount + more > Category.maxCost
-                      ? null
-                      : () {
-                          HapticFeedback.selectionClick();
-                          _setPrice(_amount + more);
-                        },
-                ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 390),
-              child: PocketGauge(snapshot: after),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Semantics(
-            liveRegion: true,
-            child: AnimatedSwitcher(
-              duration: still
-                  ? Duration.zero
-                  : const Duration(milliseconds: 250),
-              child: Text(
-                checkVerdict(now, after),
-                key: ValueKey(checkVerdict(now, after)),
-                textAlign: TextAlign.center,
-                style: text.titleLarge?.copyWith(
-                  color: worse && after.overBy > 0
-                      ? context.colors.alert
-                      : null,
-                ),
+      body: PageReveal(
+        child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          children: [
+            TextField(
+              controller: _price,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(7),
+              ],
+              style: text.headlineSmall,
+              decoration: InputDecoration(
+                labelText: 'Kitne ka hai?',
+                prefixText: 'Rs ',
+                errorText: tooMuch ? 'Max ${formatRs(Category.maxCost)}' : null,
               ),
+              onChanged: (_) => setState(() {}),
             ),
-          ),
-          if (now.categories.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            Text('Is ke badle kya chhorun?', style: text.titleMedium),
             const SizedBox(height: 10),
             Wrap(
-              spacing: 10,
-              runSpacing: 12,
+              spacing: 8,
               children: [
-                for (final (i, c) in now.categories.indexed)
-                  _Slip(
-                    cost: c,
-                    color:
-                        context.colors.slips[i % context.colors.slips.length],
-                    dropped: _dropped.contains(c.id),
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      setState(
-                        () => _dropped.remove(c.id) || _dropped.add(c.id),
-                      );
-                    },
+                for (final more in const [500, 1000, 5000])
+                  ActionChip(
+                    label: Text('+${formatRs(more)}'),
+                    onPressed: _amount + more > Category.maxCost
+                        ? null
+                        : () {
+                            HapticFeedback.selectionClick();
+                            _setPrice(_amount + more);
+                          },
                   ),
               ],
             ),
-          ],
-          const SizedBox(height: 24),
-          Pressable(
-            child: FilledButton.icon(
-              onPressed: changed && !tooMuch ? () => _ask(now, after) : null,
-              icon: const Icon(Icons.chat_bubble_outline_rounded),
-              label: const Text('Jebby se poocho'),
+            const SizedBox(height: 18),
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 390),
+                child: PocketGauge(snapshot: after),
+              ),
             ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'Sirf check hai, kuch save nahi hota.',
-            textAlign: TextAlign.center,
-            style: text.bodySmall?.copyWith(color: context.colors.muted),
-          ),
-        ],
+            const SizedBox(height: 14),
+            Semantics(
+              liveRegion: true,
+              child: AnimatedSwitcher(
+                duration: still
+                    ? Duration.zero
+                    : const Duration(milliseconds: 250),
+                child: Text(
+                  checkVerdict(now, after),
+                  key: ValueKey(checkVerdict(now, after)),
+                  textAlign: TextAlign.center,
+                  style: text.titleLarge?.copyWith(
+                    color: worse && after.overBy > 0
+                        ? context.colors.alert
+                        : null,
+                  ),
+                ),
+              ),
+            ),
+            if (now.categories.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              Text('Is ke badle kya chhorun?', style: text.titleMedium),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 10,
+                runSpacing: 12,
+                children: [
+                  for (final (i, c) in now.categories.indexed)
+                    Rise(
+                      i,
+                      turn: i.isEven ? -.16 : .16,
+                      child: _Slip(
+                        cost: c,
+                        color: context
+                            .colors
+                            .slips[i % context.colors.slips.length],
+                        dropped: _dropped.contains(c.id),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(
+                            () => _dropped.remove(c.id) || _dropped.add(c.id),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 24),
+            Pressable(
+              child: FilledButton.icon(
+                onPressed: changed && !tooMuch ? () => _ask(now, after) : null,
+                icon: const Icon(Icons.chat_bubble_outline_rounded),
+                label: const Text('Jebby se poocho'),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Sirf check hai, kuch save nahi hota.',
+              textAlign: TextAlign.center,
+              style: text.bodySmall?.copyWith(color: context.colors.muted),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -130,6 +130,7 @@ class _HomeState extends ConsumerState<HomeScreen> {
                                   MaterialPageRoute<void>(
                                     builder: (_) => CategoryFormScreen(
                                       category: s.categories.first,
+                                      index: 0,
                                     ),
                                   ),
                                 ),

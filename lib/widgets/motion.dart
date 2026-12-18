@@ -58,6 +58,40 @@ class _TabRevealState extends ConsumerState<TabReveal>
   }
 }
 
+/// The same entrance for a pushed page, quicker: it is opened to get things
+/// done. Plays once.
+class PageReveal extends StatefulWidget {
+  const PageReveal({super.key, required this.child});
+  final Widget child;
+  @override
+  State<PageReveal> createState() => _PageRevealState();
+}
+
+class _PageRevealState extends State<PageReveal>
+    with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 480),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_c.value > 0 || _c.isAnimating) return;
+    MediaQuery.disableAnimationsOf(context) ? _c.value = 1 : _c.forward();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _RevealScope(animation: _c, side: 0, child: widget.child);
+}
+
 class _RevealScope extends InheritedWidget {
   const _RevealScope({
     required this.animation,

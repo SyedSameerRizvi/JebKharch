@@ -41,11 +41,12 @@ class Shell extends ConsumerWidget {
     return Scaffold(
       body: IndexedStack(
         index: tab,
-        children: const [
-          HomeScreen(),
-          CategoriesScreen(),
-          RemindersScreen(),
-          ChatScreen(),
+        children: [
+          const HomeScreen(),
+          // Hidden slips must not fly into a form opened from another tab.
+          HeroMode(enabled: tab == 1, child: const CategoriesScreen()),
+          const RemindersScreen(),
+          const ChatScreen(),
         ],
       ),
       bottomNavigationBar: NavigationBar(

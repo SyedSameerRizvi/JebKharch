@@ -5,6 +5,7 @@ import '../../bot/snapshot.dart';
 import '../../models/category.dart';
 import '../../providers/categories_provider.dart';
 import '../../theme.dart';
+import '../../widgets/cost_slip.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/pocket.dart';
 import '../account/account_screen.dart';
@@ -67,8 +68,12 @@ class CategoriesScreen extends ConsumerWidget {
   }
 }
 
-void _openForm(BuildContext context, [Category? c]) => Navigator.of(context)
-    .push(MaterialPageRoute(builder: (_) => CategoryFormScreen(category: c)));
+void _openForm(BuildContext context, [Category? c, int index = 0]) =>
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CategoryFormScreen(category: c, index: index),
+      ),
+    );
 
 class _Header extends ConsumerWidget {
   const _Header({required this.s});
@@ -137,49 +142,16 @@ class _Slip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = category;
-    final text = Theme.of(context).textTheme
-        .apply(bodyColor: context.colors.ink, displayColor: context.colors.ink);
-    final large = MediaQuery.textScalerOf(context).scale(16) > 22;
-    final amount = Text(formatRs(c.monthlyCost), style: text.headlineSmall);
-    final slip = Pressable(
-      child: Material(
-        color: context.colors.slips[index % context.colors.slips.length],
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          // The ground-coloured edge keeps overlapping slips apart.
-          side: BorderSide(color: context.colors.ground, width: 3),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => _openForm(context, c),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(18, 20, 18, large ? 20 : 34),
-            child: Row(
-              children: [
-                Text(c.emoji ?? '💸', style: const TextStyle(fontSize: 28)),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(c.name, style: text.titleMedium),
-                      if (perDay > 0)
-                        Text(
-                          'Chora to ${formatRs(perDay)}/day',
-                          style: text.bodySmall,
-                        ),
-                      if (large) amount,
-                    ],
-                  ),
-                ),
-                if (!large) ...[const SizedBox(width: 10), amount],
-              ],
-            ),
-          ),
-        ),
-      ),
+    final slip = CostSlip(
+      heroTag: c.id,
+      name: c.name,
+      cost: c.monthlyCost,
+      emoji: c.emoji,
+      index: index,
+      line: perDay > 0 ? 'Chora to ${formatRs(perDay)}/day' : null,
+      onTap: () => _openForm(context, c, index),
     );
-    if (large) return slip;
+    if (CostSlip.isLarge(context)) return slip;
     return Align(
       heightFactor: .86, // the next slip covers the empty bottom edge
       alignment: Alignment.topCenter,

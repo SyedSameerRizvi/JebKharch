@@ -61,10 +61,13 @@ class NotificationService {
   Future<void> sync(Reminder r) async {
     final id = r.id!;
     await _plugin.cancel(id: id);
-    final at = triggerTime(r, DateTime.now());
-    if (at == null) return;
+    if (triggerTime(r, DateTime.now()) == null) return;
     await _ensurePermissions();
     final exact = await _android?.canScheduleExactNotifications() ?? false;
+    // Only now: the permission screens can take minutes, and scheduling a time
+    // that has passed throws.
+    final at = triggerTime(r, DateTime.now());
+    if (at == null) return;
     await _plugin.zonedSchedule(
       id: id,
       title: '⏰ ${r.title}',

@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/reminder.dart';
 import '../../providers/reminders_provider.dart';
 import '../../theme.dart';
+import '../../widgets/labeled_field.dart';
+import '../../widgets/motion.dart';
 
 IconData kindIcon(String kind) => switch (kind) {
   'assignment' => Icons.menu_book_rounded,
@@ -63,15 +65,14 @@ class _ReminderFormState extends ConsumerState<ReminderFormScreen> {
       initialTime: TimeOfDay.fromDateTime(_due),
     );
     if (time == null) return;
-    setState(
-      () => _due = DateTime(
-        date.year,
-        date.month,
-        date.day,
-        time.hour,
-        time.minute,
-      ),
-    );
+    setState(() {
+      _due = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+      // A time that has passed would never notify.
+      final at = _due.subtract(Duration(minutes: _lead));
+      if (_lead != Reminder.demoLead && !at.isAfter(DateTime.now())) {
+        _lead = _firstLead();
+      }
+    });
   }
 
   Future<void> _save() async {
@@ -145,147 +146,146 @@ class _ReminderFormState extends ConsumerState<ReminderFormScreen> {
       appBar: AppBar(
         title: Text(widget.reminder == null ? 'New reminder' : 'Edit reminder'),
       ),
-      body: Form(
-        key: _form,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-          children: [
-            _Field(
-              'What is due?',
-              child: TextFormField(
-                controller: _title,
-                decoration: const InputDecoration(
-                  hintText: 'OS assignment',
-                  prefixIcon: Icon(Icons.edit_rounded),
-                  counterText: '',
-                ),
-                maxLength: 80,
-                textCapitalization: TextCapitalization.sentences,
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? 'Title likho pehle'
-                    : null,
-              ),
-            ),
-            _Field(
-              'Type',
-              child: SegmentedButton<String>(
-                showSelectedIcon: false,
-                expandedInsets: EdgeInsets.zero,
-                style: SegmentedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 12,
+      body: PageReveal(
+        child: Form(
+          key: _form,
+          // Not a ListView: it drops off-screen fields, and validate() skips them.
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Rise(
+                  0,
+                  child: LabeledField(
+                    'What is due?',
+                    child: TextFormField(
+                      controller: _title,
+                      decoration: const InputDecoration(
+                        hintText: 'OS assignment',
+                        prefixIcon: Icon(Icons.edit_rounded),
+                      ),
+                      buildCounter: nearLimitCounter,
+                      maxLength: 80,
+                      textCapitalization: TextCapitalization.sentences,
+                      validator: (v) => (v == null || v.trim().isEmpty)
+                          ? 'Title likho pehle'
+                          : null,
+                    ),
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  side: BorderSide(color: context.colors.line),
                 ),
-                segments: [
-                  for (final e in Reminder.kindLabels.entries)
-                    ButtonSegment(
-                      value: e.key,
-                      // One line at any text size.
-                      label: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Column(
-                          children: [
-                            Icon(kindIcon(e.key), size: 24),
-                            const SizedBox(height: 4),
-                            Text(e.value),
-                          ],
+                Rise(
+                  1,
+                  child: LabeledField(
+                    'Type',
+                    child: SegmentedButton<String>(
+                      showSelectedIcon: false,
+                      expandedInsets: EdgeInsets.zero,
+                      style: SegmentedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 12,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        side: BorderSide(color: context.colors.line),
+                      ),
+                      segments: [
+                        for (final e in Reminder.kindLabels.entries)
+                          ButtonSegment(
+                            value: e.key,
+                            // One line at any text size.
+                            label: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Column(
+                                children: [
+                                  Icon(kindIcon(e.key), size: 24),
+                                  const SizedBox(height: 4),
+                                  Text(e.value),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                      selected: {_kind},
+                      onSelectionChanged: (s) =>
+                          setState(() => _kind = s.first),
+                    ),
+                  ),
+                ),
+                Rise(
+                  2,
+                  child: LabeledField(
+                    'Due',
+                    child: Semantics(
+                      button: true,
+                      child: InkWell(
+                        onTap: _pickDue,
+                        borderRadius: BorderRadius.circular(20),
+                        child: InputDecorator(
+                          decoration: const InputDecoration(
+                            prefixIcon: Icon(Icons.event_rounded),
+                            suffixIcon: Icon(Icons.chevron_right_rounded),
+                          ),
+                          child: Text(
+                            formatDue(_due),
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
                         ),
                       ),
                     ),
-                ],
-                selected: {_kind},
-                onSelectionChanged: (s) => setState(() => _kind = s.first),
-              ),
-            ),
-            _Field(
-              'Due',
-              child: Semantics(
-                button: true,
-                child: InkWell(
-                  onTap: _pickDue,
-                  borderRadius: BorderRadius.circular(20),
-                  child: InputDecorator(
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.event_rounded),
-                      suffixIcon: Icon(Icons.chevron_right_rounded),
-                    ),
-                    child: Text(
-                      formatDue(_due),
-                      style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                Rise(
+                  3,
+                  child: LabeledField(
+                    'Remind me',
+                    child: DropdownButtonFormField<int>(
+                      key: ValueKey(_lead), // it only reads initialValue once
+                      initialValue: _lead,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.notifications_none_rounded),
+                      ),
+                      items: [
+                        for (final e in Reminder.leadLabels.entries)
+                          DropdownMenuItem(value: e.key, child: Text(e.value)),
+                        if (demo)
+                          const DropdownMenuItem(
+                            value: Reminder.demoLead,
+                            child: Text('In 1 minute (demo)'),
+                          ),
+                      ],
+                      onChanged: (v) => setState(() => _lead = v ?? _lead),
                     ),
                   ),
                 ),
-              ),
-            ),
-            _Field(
-              'Remind me',
-              child: DropdownButtonFormField<int>(
-                initialValue: _lead,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.notifications_none_rounded),
+                const SizedBox(height: 8),
+                Rise(
+                  4,
+                  child: FilledButton(
+                    onPressed: _saving ? null : _save,
+                    child: Text(_saving ? 'Saving…' : 'Save'),
+                  ),
                 ),
-                items: [
-                  for (final e in Reminder.leadLabels.entries)
-                    DropdownMenuItem(value: e.key, child: Text(e.value)),
-                  if (demo)
-                    const DropdownMenuItem(
-                      value: Reminder.demoLead,
-                      child: Text('In 1 minute (demo)'),
+                if (widget.reminder != null)
+                  Rise(
+                    4,
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(
+                        foregroundColor: Theme.of(context).colorScheme.error,
+                      ),
+                      onPressed: _saving ? null : _delete,
+                      icon: const Icon(Icons.delete_outline_rounded),
+                      label: const Text('Delete reminder'),
                     ),
-                ],
-                onChanged: (v) => setState(() => _lead = v ?? _lead),
-              ),
+                  ),
+              ],
             ),
-            const SizedBox(height: 8),
-            FilledButton(
-              onPressed: _saving ? null : _save,
-              child: Text(_saving ? 'Saving…' : 'Save'),
-            ),
-            if (widget.reminder != null)
-              TextButton.icon(
-                style: TextButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.error,
-                ),
-                onPressed: _saving ? null : _delete,
-                icon: const Icon(Icons.delete_outline_rounded),
-                label: const Text('Delete reminder'),
-              ),
-          ],
+          ),
         ),
       ),
     );
   }
-}
-
-/// A label above its field. All labels and fields share the same edges.
-class _Field extends StatelessWidget {
-  const _Field(this.label, {required this.child});
-  final String label;
-  final Widget child;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 20),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ExcludeSemantics(
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: context.colors.muted,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Semantics(label: label, child: child),
-      ],
-    ),
-  );
 }

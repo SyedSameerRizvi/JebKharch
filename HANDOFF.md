@@ -2,6 +2,19 @@
 
 Newest entry on top. Every big update lands here (and in the branch's last commit message).
 
+## 18 Dec, late night — Smoother forms, flying slips, two reminder fixes (Claude)
+
+Local commit on `feat/pocket-ui`, not pushed. App only; the Worker did not change.
+
+- Tapping a cost in Kharcha: its slip flies into the form and back (`CostSlip` + `Hero`). `HeroMode` in `shell.dart` keeps hidden tabs out of it.
+- The cost form shows the slip live while typing, with what the cost does to the daily limit.
+- Pushed pages (both forms, "Le lun?") glide in with `PageReveal`, 0.4 s in all. Labels above fields are shared: `lib/widgets/labeled_field.dart`.
+- **Fixed:** moving a reminder's date to today could keep "1 day before", which had passed, so it never notified. Tested.
+- **Fixed:** on a first save, slow permission screens could make scheduling fail with "Save nahi hua" although the reminder was saved; saving again made a copy. The time is now worked out after the permissions. Not covered by a test: **try it on a fresh install with the 1-minute demo reminder.**
+- Checked: analyze clean, 159/159 tests, release build on the emulator. Frame rate on a real phone not measured.
+
+---
+
 ## 18 Dec, late night — Jebby moves to OpenAI (live), "Le lun?" checker (Claude)
 
 **Decided by the user:** OpenAI instead of Groq ($5 credit), because the Groq plan allowed 100 replies a day. Local commit on `feat/pocket-ui`, not pushed. **The Worker is deployed.**
