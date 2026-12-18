@@ -4,6 +4,20 @@ Newest entry on top. Every big update lands here (and in the branch's last commi
 
 ---
 
+## 19 Dec — New scope: optional accounts, encrypted backup, chat history (Claude)
+
+**Branch:** `docs/plan-v2`. Docs only. `AGENTS.md` is updated; it wins over older entries below.
+
+| Who | What |
+|---|---|
+| **Us (Claude)** | `feat/accounts`: sign-up, login, email verification, password reset, encrypted backup/restore, account deletion. Then `feat/privacy`: policy page, bot consent, "Clear this phone" |
+| **Bot teammate** | 1) Stop sending reminders to the bot (the Reminders tab stays). 2) Deploy the Worker, rate limit, Groq Zero Data Retention. 3) Guardrails, prompt, evals. 4) Conversation history |
+| **Codex** | Reviews now; the UI pass comes last, after everything works |
+
+**Cut-off:** accounts merge only if they work on the demo phone by Sat 19 Dec, 10 PM. Feature freeze stays Sun 20 Dec, 4 PM.
+
+---
+
 ## 18 Dec — Online bot running end to end on the emulator (Claude)
 
 **Branch:** `docs/bot-review`, **merged into `Development-Branch` as PR #12** (`3eb50a6`). It changes only `HANDOFF.md` and adds `bot.md`, with no code change. `main` (`083b610`) has all the code but not these two docs; a human merges `Development-Branch` into `main` when ready.
