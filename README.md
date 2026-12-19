@@ -102,30 +102,6 @@ flowchart LR
 | [`site/`](site) | The download page |
 | [`test/`](test) | Flutter tests |
 
-## Run it yourself
-
-You need [Flutter](https://docs.flutter.dev/get-started/install) and an Android phone or emulator.
-
-```bash
-git clone https://github.com/SyedSameerRizvi/JebKharch.git
-cd JebKharch
-flutter pub get
-flutter run
-```
-
-This runs with Jebby's offline replies. For live AI replies, set up your own copy of [`worker/`](worker) and pass its address and token:
-
-```bash
-flutter run --dart-define=BOT_URL=<your worker address> --dart-define=BOT_TOKEN=<your token>
-```
-
-Run the tests:
-
-```bash
-flutter test
-cd worker && node --test
-```
-
 <details>
 <summary><b>Why does the code say JebKharch?</b></summary>
 <br>
