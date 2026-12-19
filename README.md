@@ -94,14 +94,6 @@ flowchart LR
     A -- "encrypted backup,<br>only if you sign up" --> E[("Supabase")]
 ```
 
-| Folder | What is inside |
-|---|---|
-| [`lib/`](lib) | The app: screens, database, reminders, encryption |
-| [`worker/`](worker) | Jebby's server: prompt, guardrails, rate limit |
-| [`web_app/`](web_app) | The same app, built for the browser |
-| [`site/`](site) | The download page |
-| [`test/`](test) | Flutter tests |
-
 <details>
 <summary><b>Why does the code say JebKharch?</b></summary>
 <br>
